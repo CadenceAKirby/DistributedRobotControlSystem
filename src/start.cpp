@@ -142,6 +142,7 @@ int main() {
     YAML::Node mission = YAML::LoadFile("src/mission.yaml");
     int rows = mission["grid"]["rows"].as<int>();
     int cols = mission["grid"]["cols"].as<int>();
+    const int mapSize = rows;
     const int cellSize = 50;
 
     sf::RenderWindow window(
@@ -197,7 +198,7 @@ int main() {
         int id = robotData["id"].as<int>();
         int startRow = robotData["start"]["row"].as<int>();
         int startCol = robotData["start"]["col"].as<int>();
-        Robot robot = Robot(id, numRobots, {startRow, startCol}, colors[i], payloads);
+        Robot robot = Robot(id, numRobots, mapSize, {startRow, startCol}, colors[i], payloads);
         robots.push_back(robot);
         BT::Tree tree = createRobotBT(robots.back(), {startRow, startCol});
         trees.push_back(std::move(tree));

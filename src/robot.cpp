@@ -6,10 +6,10 @@
 
 // Class Robot
 
-Robot::Robot(int id, int numRobots, Position pos, const sf::Color& color,
+Robot::Robot(int id, int numRobots, int mapSize, Position pos, const sf::Color& color,
              std::unordered_map<int, PayloadState>& payloadStates)
     :
-    id(id), numRobots(numRobots), pos(pos), basePos(pos),
+    id(id), numRobots(numRobots), mapSize(mapSize), pos(pos), basePos(pos),
     payloads(payloadStates), fuel(FUEL_MAX),
     currTask(Idle{}), messageId(0), currLease(std::nullopt),
     leaseAttempt(std::nullopt), color(color), localClock(0.0), clockRate(1.0)
@@ -318,7 +318,62 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
     // 1.) Create set of available squares (that do not belong to another lease
     // or are not blocked)
 
+    std::unordered_set<Position> unavailablePositions;
+    for (const auto& [leaseHolderId, lease] : robot->getKnownLeases()) {
+        for (const Position& pos : lease.positions) {
+            unavailablePositions.insert(pos);
+        }
+    }
+    std::unordered_set<Position> availablePositions;
+    for (int row = 0; row < robot->getMapSize(); row++) {
+        for (int col = 0; col < robot->getMapSize(); col++) {
+            Position pos = {row, col};
+            if (unavailablePositions.find(pos) == unavailablePositions.end()) {
+                availablePositions.insert(pos); 
+            }
+        }
+    }
+
     // 2.) Create set of payloads that are candidates to be moved. 
+    // Map each 
+    std::unordered_map<int, Payload> payloadCandidates; 
+    for (const auto& [id, payloadState]: robot->getPayloads()) {
+        // Payload is candidate to be moved if...
+        // a.) Its starting location is an available position
+        if (availablePositions.find(payloadState.payload.currPos) == 
+            availablePositions.end()) {
+            continue; 
+        }
+        // b.) Its ending location is an available position
+        if (availablePositions.find(payloadState.payload.goalPos) ==
+            availablePositions.end()) {
+            continue; 
+            }
+        // c.) Its preceding layer is already in place
+        if (payloadState.payload.goalLayer > 1) {
+            bool precedingLayerInPlace = false;
+            const int requiredLayer = payloadState.payload.goalLayer - 1;
+            for (const auto& [otherId, otherPayloadState] : robot->getPayloads()) {
+                if (otherId == id) {
+                    continue;
+                }
+
+                const Payload& otherPayload = otherPayloadState.payload;
+                if (otherPayload.currPos == payloadState.payload.goalPos &&
+                    otherPayload.goalPos == payloadState.payload.goalPos &&
+                    otherPayload.currLayer == requiredLayer &&
+                    otherPayload.goalLayer == requiredLayer) {
+                    precedingLayerInPlace = true;
+                    break;
+                }
+            }
+
+            if (!precedingLayerInPlace) {
+                continue;
+            }
+        }
+        payloadCandidates.insert({id, payloadState.payload});
+    }
 
     // 3.) A* search to find closest payload that I can get to without using available squares
 

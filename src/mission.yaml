@@ -1,6 +1,7 @@
 # robot ids must start at 0 and strictly increase by 1
 # ex: 0, 1, 2,...
 # payloads cannot exist at robot starting positions
+# map must be a square grid
 
 grid:
   rows: 20

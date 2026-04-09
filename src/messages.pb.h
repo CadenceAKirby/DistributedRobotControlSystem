@@ -696,10 +696,11 @@ class LeaseRequest final :
   // accessors -------------------------------------------------------
 
   enum : int {
-    kPositionsFieldNumber = 1,
-    kLeaseTimeFieldNumber = 2,
+    kPositionsFieldNumber = 2,
+    kLeaseIdFieldNumber = 1,
+    kLeaseTimeFieldNumber = 3,
   };
-  // repeated .robotnet.Position positions = 1;
+  // repeated .robotnet.Position positions = 2;
   int positions_size() const;
   private:
   int _internal_positions_size() const;
@@ -717,7 +718,16 @@ class LeaseRequest final :
   const ::PROTOBUF_NAMESPACE_ID::RepeatedPtrField< ::robotnet::Position >&
       positions() const;
 
-  // int32 lease_time = 2;
+  // int32 lease_id = 1;
+  void clear_lease_id();
+  int32_t lease_id() const;
+  void set_lease_id(int32_t value);
+  private:
+  int32_t _internal_lease_id() const;
+  void _internal_set_lease_id(int32_t value);
+  public:
+
+  // int32 lease_time = 3;
   void clear_lease_time();
   int32_t lease_time() const;
   void set_lease_time(int32_t value);
@@ -735,6 +745,7 @@ class LeaseRequest final :
   typedef void DestructorSkippable_;
   struct Impl_ {
     ::PROTOBUF_NAMESPACE_ID::RepeatedPtrField< ::robotnet::Position > positions_;
+    int32_t lease_id_;
     int32_t lease_time_;
     mutable ::PROTOBUF_NAMESPACE_ID::internal::CachedSize _cached_size_;
   };
@@ -1074,11 +1085,11 @@ class LeaseAck final :
   // accessors -------------------------------------------------------
 
   enum : int {
-    kKnownLeasesFieldNumber = 4,
-    kAckMessageSenderIdFieldNumber = 1,
+    kKnownLeasesFieldNumber = 3,
+    kLeaseIdFieldNumber = 1,
     kAffirmativeAckFieldNumber = 2,
   };
-  // repeated .robotnet.LeaseInfo known_leases = 4;
+  // repeated .robotnet.LeaseInfo known_leases = 3;
   int known_leases_size() const;
   private:
   int _internal_known_leases_size() const;
@@ -1096,13 +1107,13 @@ class LeaseAck final :
   const ::PROTOBUF_NAMESPACE_ID::RepeatedPtrField< ::robotnet::LeaseInfo >&
       known_leases() const;
 
-  // int32 ack_message_sender_id = 1;
-  void clear_ack_message_sender_id();
-  int32_t ack_message_sender_id() const;
-  void set_ack_message_sender_id(int32_t value);
+  // int32 lease_id = 1;
+  void clear_lease_id();
+  int32_t lease_id() const;
+  void set_lease_id(int32_t value);
   private:
-  int32_t _internal_ack_message_sender_id() const;
-  void _internal_set_ack_message_sender_id(int32_t value);
+  int32_t _internal_lease_id() const;
+  void _internal_set_lease_id(int32_t value);
   public:
 
   // bool affirmative_ack = 2;
@@ -1123,7 +1134,7 @@ class LeaseAck final :
   typedef void DestructorSkippable_;
   struct Impl_ {
     ::PROTOBUF_NAMESPACE_ID::RepeatedPtrField< ::robotnet::LeaseInfo > known_leases_;
-    int32_t ack_message_sender_id_;
+    int32_t lease_id_;
     bool affirmative_ack_;
     mutable ::PROTOBUF_NAMESPACE_ID::internal::CachedSize _cached_size_;
   };
@@ -2398,7 +2409,27 @@ inline void Position::set_col(int32_t value) {
 
 // LeaseRequest
 
-// repeated .robotnet.Position positions = 1;
+// int32 lease_id = 1;
+inline void LeaseRequest::clear_lease_id() {
+  _impl_.lease_id_ = 0;
+}
+inline int32_t LeaseRequest::_internal_lease_id() const {
+  return _impl_.lease_id_;
+}
+inline int32_t LeaseRequest::lease_id() const {
+  // @@protoc_insertion_point(field_get:robotnet.LeaseRequest.lease_id)
+  return _internal_lease_id();
+}
+inline void LeaseRequest::_internal_set_lease_id(int32_t value) {
+  
+  _impl_.lease_id_ = value;
+}
+inline void LeaseRequest::set_lease_id(int32_t value) {
+  _internal_set_lease_id(value);
+  // @@protoc_insertion_point(field_set:robotnet.LeaseRequest.lease_id)
+}
+
+// repeated .robotnet.Position positions = 2;
 inline int LeaseRequest::_internal_positions_size() const {
   return _impl_.positions_.size();
 }
@@ -2438,7 +2469,7 @@ LeaseRequest::positions() const {
   return _impl_.positions_;
 }
 
-// int32 lease_time = 2;
+// int32 lease_time = 3;
 inline void LeaseRequest::clear_lease_time() {
   _impl_.lease_time_ = 0;
 }
@@ -2656,24 +2687,24 @@ inline void LeaseInfo::set_allocated_goal_pos(::robotnet::Position* goal_pos) {
 
 // LeaseAck
 
-// int32 ack_message_sender_id = 1;
-inline void LeaseAck::clear_ack_message_sender_id() {
-  _impl_.ack_message_sender_id_ = 0;
+// int32 lease_id = 1;
+inline void LeaseAck::clear_lease_id() {
+  _impl_.lease_id_ = 0;
 }
-inline int32_t LeaseAck::_internal_ack_message_sender_id() const {
-  return _impl_.ack_message_sender_id_;
+inline int32_t LeaseAck::_internal_lease_id() const {
+  return _impl_.lease_id_;
 }
-inline int32_t LeaseAck::ack_message_sender_id() const {
-  // @@protoc_insertion_point(field_get:robotnet.LeaseAck.ack_message_sender_id)
-  return _internal_ack_message_sender_id();
+inline int32_t LeaseAck::lease_id() const {
+  // @@protoc_insertion_point(field_get:robotnet.LeaseAck.lease_id)
+  return _internal_lease_id();
 }
-inline void LeaseAck::_internal_set_ack_message_sender_id(int32_t value) {
+inline void LeaseAck::_internal_set_lease_id(int32_t value) {
   
-  _impl_.ack_message_sender_id_ = value;
+  _impl_.lease_id_ = value;
 }
-inline void LeaseAck::set_ack_message_sender_id(int32_t value) {
-  _internal_set_ack_message_sender_id(value);
-  // @@protoc_insertion_point(field_set:robotnet.LeaseAck.ack_message_sender_id)
+inline void LeaseAck::set_lease_id(int32_t value) {
+  _internal_set_lease_id(value);
+  // @@protoc_insertion_point(field_set:robotnet.LeaseAck.lease_id)
 }
 
 // bool affirmative_ack = 2;
@@ -2696,7 +2727,7 @@ inline void LeaseAck::set_affirmative_ack(bool value) {
   // @@protoc_insertion_point(field_set:robotnet.LeaseAck.affirmative_ack)
 }
 
-// repeated .robotnet.LeaseInfo known_leases = 4;
+// repeated .robotnet.LeaseInfo known_leases = 3;
 inline int LeaseAck::_internal_known_leases_size() const {
   return _impl_.known_leases_.size();
 }

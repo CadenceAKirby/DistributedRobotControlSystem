@@ -10,6 +10,7 @@
 class Robot {
     const int id; 
     const int numRobots;
+    const int mapSize;
     Position pos; 
     const Position basePos;
     std::unordered_map<int, PayloadState> payloads;
@@ -31,7 +32,7 @@ class Robot {
 
 public:
     
-    Robot(int id, int numRobots, Position pos, const sf::Color& color,
+    Robot(int id, int numRobots, int mapSize, Position pos, const sf::Color& color,
           std::unordered_map<int, PayloadState>& payloadStates);
 
     void moveTo(Position newPos) {pos = newPos;}
@@ -41,6 +42,7 @@ public:
     Position getPos() const {return pos;}
     int getId() const {return id;}
     int getNumRobots() const {return numRobots;}
+    int getMapSize() const {return mapSize;}
     const std::unordered_map<int, PayloadState>& getPayloads() const {return payloads;}
     const std::set<Payload>& 
         getPayloadsAtMyPos() const {return payloadsAtMyPos;}
