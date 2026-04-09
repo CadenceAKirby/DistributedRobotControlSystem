@@ -1,0 +1,89 @@
+<root BTCPP_format="4">
+  <BehaviorTree ID="MainTree">
+    <Fallback>
+      <MissionAccomplished robot="{robot}"/>
+      <Sequence name="MainSequence">
+        <ParallelAll>
+          <Sequence name="MessagingSequence">
+            <TickLocalClock name="TickLocalClock" robot="{robot}"/>
+            <ProcessMessages name="ProcessMessage" robot="{robot}"/>
+            <ClearOutbox name="ClearOutbox" robot="{robot}"/>
+          </Sequence>
+          <Fallback name="ControlFallback">
+            <Sequence>
+              <IsMoveTask robot = "{robot}" />
+              <Move name="Move" robot="{robot}"/>
+              <IsMoveComplete robot="{robot}"/>
+              <Fallback>
+                <Sequence>
+                  <IsOnTopOfPayload name="OnTopOfPayload" 
+                                        robot="{robot}"
+                                        payloadId = "{payloadId}"/>
+                  <AssignLoadTask name="AssignLoadTask" 
+                                      robot="{robot}"
+                                      payloadId = "{payloadId}"/>
+                </Sequence>
+                <AssignIdleTask name="AssignIdleGas" robot="{robot}"/>
+              </Fallback>
+            </Sequence>
+            <Sequence>
+              <IsLoadTask robot="{robot}"/>
+              <Load name="Load" robot="{robot}"/>
+            </Sequence>
+            <Sequence>
+              <IsCarryTask robot="{robot}"/>
+              <Carry name="Carry" robot="{robot}"/>
+              <Fallback>
+                <Sequence>
+                  <IsCarryComplete robot="{robot}"/>
+                  <SetBlackboard output_key="carry_complete" value="1"/>
+                  <AssignIdleTask name="AssignIdleTask" robot="{robot}"/>
+                </Sequence>
+                <SetBlackboard output_key="carry_complete" value="0"/>
+              </Fallback>
+              <SendOnePayloadLocation name="SendOnePayloadLocation" robot="{robot}"/>
+            </Sequence>
+            <Sequence>
+              <IsIdleTask robot = "{robot}"/>
+              <Fallback name="AssignTask">
+                <Sequence>
+                  <IsAcquiringLease name="IsAcquiringLease" robot="{robot}"/>
+                  <Fallback>
+                    <Sequence>
+                      <HaveAcquiredLease name="HaveAcquiredLease" 
+                            robot="{robot}"
+                            goalRow="{leaseGoalRow}"
+                            goalCol="{leaseGoalCol}"/>
+                      <AssignMoveTask name="AssignMoveTask" 
+                            robot="{robot}"
+                            goalRow="{leaseGoalRow}"
+                            goalCol="{leaseGoalCol}"/>
+                    </Sequence>
+                    <AlwaysSuccess/>
+                  </Fallback>
+                </Sequence>
+                <Sequence>
+                  <HaveCurrentLease name="HaveCurrentLease" 
+                                    robot="{robot}"/>
+                  <AssignMoveTask name="AssignMoveTask" 
+                                  robot="{robot}" 
+                                  goalRow="{baseRow}"
+                                  goalCol="{baseCol}"/>
+                </Sequence>
+                <Sequence>
+                  <BeginLeaseAcquisition name="BeginLeaseAcquisition" 
+                                        robot="{robot}"/>
+                  <AssignIdleTask name="AssignIdleTask" 
+                                  robot="{robot}"/>
+                </Sequence>
+              </Fallback>
+            </Sequence>       
+          </Fallback>
+        </ParallelAll>
+      </Sequence>
+    </Fallback>
+  </BehaviorTree>
+</root>
+
+
+

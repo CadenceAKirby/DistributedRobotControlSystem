@@ -1,0 +1,393 @@
+#pragma once 
+#include "behaviortree_cpp/bt_factory.h"
+#include <vector>
+#include <unordered_map>
+#include "tasks.h"
+#include "definitions.h"
+#include <set>
+#include "messages.pb.h"
+
+class Robot {
+    const int id; 
+    const int numRobots;
+    Position pos; 
+    const Position basePos;
+    std::unordered_map<int, PayloadState> payloads;
+    std::unordered_map<int, int> payloadId2LampClock; 
+    int fuel; 
+    Task currTask;
+    std::set<Payload> payloadsAtMyPos; // payloads that exist at this robot's current pos
+    std::vector<robotnet::RobotMessage> inbox; 
+    std::vector<robotnet::RobotMessage> outbox; 
+    int messageId; 
+    std::optional<Lease> currLease; 
+    std::optional<LeaseAttempt> leaseAttempt;
+    // Map robot id to {leaseId, lease}
+    std::unordered_map<int, Lease> knownLeases;
+    const sf::Color color; 
+    double localClock; 
+    double clockRate; 
+    double leaseStartTime; 
+
+public:
+    
+    Robot(int id, int numRobots, Position pos, const sf::Color& color,
+          std::unordered_map<int, PayloadState>& payloadStates);
+
+    void moveTo(Position newPos) {pos = newPos;}
+
+    sf::Color getColor() const {return color;}
+    Position getBasePos() const {return basePos;}
+    Position getPos() const {return pos;}
+    int getId() const {return id;}
+    int getNumRobots() const {return numRobots;}
+    const std::unordered_map<int, PayloadState>& getPayloads() const {return payloads;}
+    const std::set<Payload>& 
+        getPayloadsAtMyPos() const {return payloadsAtMyPos;}
+    const std::unordered_map<int, int>& getPayloadId2LampClock() const 
+        {return payloadId2LampClock;}
+    void setPayloadsAtMyPos(std::set<Payload>& ps) {
+        payloadsAtMyPos = ps;
+    }
+    void addToOutbox(robotnet::RobotMessage msg) {
+        outbox.push_back(msg);  
+    }
+    void addToInbox(robotnet::RobotMessage msg) {
+        inbox.push_back(msg);
+    }
+    const std::vector<robotnet::RobotMessage>& getOutbox() const {
+        return outbox; 
+    }
+    bool inboxEmpty() {return inbox.empty();}
+    void clearOutbox() {outbox.clear();}
+    const robotnet::RobotMessage getNextInboxMsg() {
+        robotnet::RobotMessage msg = inbox.back();
+        inbox.pop_back();
+        return msg;
+    }
+    void incMessageId() {messageId++;}
+    int getMessageId() {return messageId;}
+    Lease* getCurrLease(); 
+    LeaseAttempt* getLeaseAttempt();
+    const std::unordered_map<int, Lease>& getKnownLeases() const {return knownLeases;}
+    void addToKnownLeases(int senderId, const Lease& lease) {knownLeases.insert({senderId, {lease}});}
+    bool hasLease() const {return currLease.has_value();}
+    bool hasLeaseAttempt() const {return leaseAttempt.has_value();}
+    void clearLeaseAttempt() {leaseAttempt = std::nullopt;}
+    double getLocalClock() const {return localClock;}
+    double getClockRate() const {return clockRate;}
+    void tickLocalClock() {localClock += clockRate;}
+    void tickLampClock(int payloadId); 
+    // Returns true if payload is successfully updated
+    // Returns false if payload id cannot be found
+    bool updatePayload(const robotnet::PayloadLocation& msg, int senderId); 
+    bool isIdleTask() const { return isState<Idle>(currTask); }
+    bool isMoveTask() const { return isState<Moving>(currTask); }
+    bool isLoadTask() const {return isState<Loading>(currTask);}
+    bool isCarryTask() const {return isState<Carrying>(currTask);}
+    const Task& getTask() const {return currTask;}
+    void assignMoveTask(const Position& goalPos) {
+        currTask = Moving{0, goalPos};
+    }
+    void assignIdleTask() {
+        currTask = Idle{};
+    }
+    void assignLoadTask(int payloadId) {
+        currTask = Loading{0, payloadId};
+    }
+    void assignCarryTask(int payloadId, Position goalPos, int goalLayer) {
+        currTask = Carrying{0, payloadId, goalPos, goalLayer};
+    }
+    void createLease(); 
+    void tickTask(); 
+
+    // Returns true if this robot thinks that all payloads have been moved to
+    // their correct position
+    bool missionAccomplished();
+};
+
+
+class Move : public BT::SyncActionNode {
+public:
+    Move(const std::string& name, const BT::NodeConfig& config) 
+        : BT::SyncActionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+    
+    BT::NodeStatus tick() override;
+};
+
+class TickLocalClock : public BT::SyncActionNode {
+public:
+    TickLocalClock(const std::string& name, const BT::NodeConfig& config)
+        : BT::SyncActionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class SetBlackboard : public BT::SyncActionNode {
+public:
+    SetBlackboard(const std::string& name, const BT::NodeConfig& config)
+        : BT::SyncActionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<int>("value"),
+                BT::OutputPort<int>("output_key")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class MissionAccomplished : public BT::ConditionNode {
+public:
+    MissionAccomplished(const std::string& name, const BT::NodeConfig& config)
+        : BT::ConditionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override; 
+};
+
+class IsMoveTask : public BT::ConditionNode {
+public:
+    IsMoveTask(const std::string& name, const BT::NodeConfig& config)
+        : BT::ConditionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class IsMoveComplete : public BT::ConditionNode {
+public:
+    IsMoveComplete(const std::string& name, const BT::NodeConfig& config)
+        : BT::ConditionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class IsIdleTask : public BT::ConditionNode {
+public:
+    IsIdleTask(const std::string& name, const BT::NodeConfig& config)
+        : BT::ConditionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class IsOnTopOfPayload : public BT::ConditionNode {
+public:
+    IsOnTopOfPayload(const std::string& name, const BT::NodeConfig& config)
+        : BT::ConditionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot"),
+                BT::OutputPort<int>("payloadId")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class IsAcquiringLease : public BT::ConditionNode {
+public:
+    IsAcquiringLease(const std::string& name, const BT::NodeConfig& config)
+        : BT::ConditionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot"),
+                BT::OutputPort<int>("goalRow"),
+                BT::OutputPort<int>("goalCol")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class HaveAcquiredLease : public BT::ConditionNode {
+public:
+    HaveAcquiredLease(const std::string& name, const BT::NodeConfig& config)
+        : BT::ConditionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot"),
+                BT::OutputPort<int>("goalRow"),
+                BT::OutputPort<int>("goalCol")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class HaveCurrentLease : public BT::ConditionNode {
+public:
+    HaveCurrentLease(const std::string& name, const BT::NodeConfig& config)
+        : BT::ConditionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class BeginLeaseAcquisition : public BT::SyncActionNode {
+public:
+    BeginLeaseAcquisition(const std::string& name, const BT::NodeConfig& config)
+        : BT::SyncActionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class IsLoadTask: public BT::ConditionNode {
+public:
+    IsLoadTask(const std::string& name, const BT::NodeConfig& config)
+        : BT::ConditionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class IsCarryTask : public BT::ConditionNode {
+public:
+    IsCarryTask(const std::string& name, const BT::NodeConfig& config)
+        : BT::ConditionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class IsCarryComplete : public BT::ConditionNode {
+public:
+    IsCarryComplete(const std::string& name, const BT::NodeConfig& config)
+        : BT::ConditionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class Carry : public BT::SyncActionNode {
+public:
+    Carry(const std::string& name, const BT::NodeConfig& config)
+        : BT::SyncActionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class AssignLoadTask : public BT::SyncActionNode {
+public:
+    AssignLoadTask(const std::string& name, const BT::NodeConfig& config)
+        : BT::SyncActionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot"),
+                BT::InputPort<int>("payloadId")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class AssignMoveTask : public BT::SyncActionNode {
+public:
+    AssignMoveTask(const std::string& name, const BT::NodeConfig& config)
+        : BT::SyncActionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot"),
+                BT::InputPort<int>("goalRow"),
+                BT::InputPort<int>("goalCol")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class AssignIdleTask : public BT::SyncActionNode {
+public:
+    AssignIdleTask(const std::string& name, const BT::NodeConfig& config)
+        : BT::SyncActionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class SendOnePayloadLocation : public BT::SyncActionNode {
+public:
+    SendOnePayloadLocation(const std::string& name, const BT::NodeConfig& config)
+        : BT::SyncActionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class ProcessMessages : public BT::SyncActionNode {
+public:
+    ProcessMessages(const std::string& name, const BT::NodeConfig& config)
+        : BT::SyncActionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class ClearOutbox : public BT::SyncActionNode {
+public:
+    ClearOutbox(const std::string& name, const BT::NodeConfig& config)
+        : BT::SyncActionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class Load : public BT::SyncActionNode {
+public:
+    Load(const std::string& name, const BT::NodeConfig& config) 
+        : BT::SyncActionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+    
+    BT::NodeStatus tick() override;
+};
