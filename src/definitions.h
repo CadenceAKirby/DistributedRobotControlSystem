@@ -46,7 +46,8 @@ struct Lease {
     const int id; 
     const std::unordered_set<Position> positions; 
     const Position goalPos; 
-    double duration; 
+    const double duration;
+    double timeLeft;  
 
     bool operator==(const Lease& other) const {
         return id == other.id;

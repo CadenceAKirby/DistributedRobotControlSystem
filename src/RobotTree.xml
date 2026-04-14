@@ -7,6 +7,7 @@
           <Sequence name="MessagingSequence">
             <TickGlobalTick name="TickGlobalTick" robot="{robot}"/>
             <TickLocalClock name="TickLocalClock" robot="{robot}"/>
+            <AdjustLeaseTimers name="AdjustLeaseTimers" robot="{robot}">
             <ProcessMessages name="ProcessMessage" robot="{robot}"/>
             <ClearOutbox name="ClearOutbox" robot="{robot}"/>
           </Sequence>
@@ -18,7 +19,19 @@
             </Sequence>
             <Sequence>
               <IsLeasePendingTask robot="{robot}"/> <! TODO: abandon lease if we dont get a majority of acks in a certain time>
-              <SendLeaseRequests robot="{robot}"/> <! TODO: send LeaseRequests periodically not each tick>
+              <Fallback>
+                <Sequence>
+                  <HaveAcquiredLease name="HaveAcquiredLease" 
+                      robot="{robot}"
+                      goalRow="{leaseGoalRow}"
+                      goalCol="{leaseGoalCol}"/>
+                  <AssignMoveTask name="AssignMoveTask" 
+                      robot="{robot}"
+                      goalRow="{leaseGoalRow}"
+                      goalCol="{leaseGoalCol}"/>
+                </Sequence>
+                <SendLeaseRequests robot="{robot}"/> <! TODO: send LeaseRequests periodically not each tick>
+              </Fallback>
             </Sequence>
             <Sequence>
               <IsMoveTask robot = "{robot}" />
@@ -56,7 +69,7 @@
             <Sequence>
               <IsIdleTask robot = "{robot}"/>
               <Fallback name="AssignTask">
-                <Sequence>
+                <!-- <Sequence>
                   <IsAcquiringLease name="IsAcquiringLease" robot="{robot}"/>
                   <Fallback>
                     <Sequence>
@@ -71,7 +84,7 @@
                     </Sequence>
                     <AlwaysSuccess/>
                   </Fallback>
-                </Sequence>
+                </Sequence> -->
                 <Sequence>
                   <HaveCurrentLease name="HaveCurrentLease" 
                                     robot="{robot}"/>

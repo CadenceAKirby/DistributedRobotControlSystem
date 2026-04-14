@@ -30,6 +30,7 @@ BT::Tree createRobotBT(Robot& robot, Position basePos) {
     factory.registerNodeType<AssignLeasePendingTask>("AssignLeasePendingTask");
     factory.registerNodeType<StageLease>("StageLease");
     factory.registerNodeType<SendLeaseRequests>("SendLeaseRequests");
+    factory.registerNodeType<AdjustLeaseTimers>("AdjustLeaseTimers");
     factory.registerNodeType<Load>("Load");
     factory.registerNodeType<Carry>("Carry");
     factory.registerNodeType<SendOnePayloadLocation>("SendOnePayloadLocation");

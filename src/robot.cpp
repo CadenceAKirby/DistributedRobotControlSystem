@@ -125,6 +125,16 @@ void Robot::tickTask() {
     }, currTask);
 }
 
+void Robot::adjustLeaseTimer(int robotId) {
+    if (knownLeases.find(robotId) != knownLeases.end()) {
+        Lease knownLease = knownLeases.at(robotId); 
+        knownLease.timeLeft -= clockRate; 
+        if (knownLease.timeLeft <= 0) {
+            knownLeases.erase(robotId); 
+        }
+    }
+}
+
 // Class TickLocalClock
 BT::NodeStatus TickLocalClock::tick() {
     auto robotRes = getInput<Robot*>("robot");
@@ -525,7 +535,6 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
     }
 
     if (bestPayloadId.has_value()) {
-        // DONT TOUCH ANY CODE HERE 
         const Payload bestPayload = payloadCandidates.at(*bestPayloadId);
         payloadCandidates.clear();
         payloadCandidates.insert({*bestPayloadId, bestPayload});
@@ -535,6 +544,7 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
             robot->getLeaseId(),
             bestLeasePositions,
             robot->getPayloads().at(bestPayloadId.has_value()).payload.goalPos,
+            calculateLeaseTime(bestLeasePositions),
             calculateLeaseTime(bestLeasePositions)
         };
         std::unordered_set<int> acks;
@@ -751,7 +761,7 @@ BT::NodeStatus StageLease::tick() {
         robot->tickTask(); 
         return BT::NodeStatus::RUNNING; 
     }
-    return BT::NodeStatus::FAILURE;
+    return BT::NodeStatus::SUCCESS;
 }
 
 // Class SendLeaseRequests
@@ -770,6 +780,28 @@ BT::NodeStatus SendLeaseRequests::tick() {
     }
     const LeasePending& leasePendingTask = std::get<LeasePending>(robot->getTask());
     robot->addToOutbox(leasePendingTask.fullLeaseReqMsg);
+    return BT::NodeStatus::SUCCESS;
+}
+
+// Class AdjustLeaseTimers
+BT::NodeStatus AdjustLeaseTimers::tick() {
+    auto robotRes = getInput<Robot*>("robot");
+    if (!robotRes) {
+        return BT::NodeStatus::FAILURE;
+    }
+
+    Robot* robot = robotRes.value();
+    if (robot == nullptr) {
+        return BT::NodeStatus::FAILURE;
+    }
+    Lease* currLease = robot->getCurrLease(); 
+    if (currLease != nullptr) {
+        currLease->timeLeft -= robot->getClockRate();
+    }
+    for (const auto& [robotId, knownLease] : robot->getKnownLeases()) {
+        robot->adjustLeaseTimer(robotId); 
+    }
+
     return BT::NodeStatus::SUCCESS;
 }
 

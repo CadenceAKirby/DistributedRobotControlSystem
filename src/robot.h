@@ -114,6 +114,7 @@ public:
     void assignLeasePendingTask();
     void createLease(); 
     void tickTask(); 
+    void adjustLeaseTimer(int robotId);
 
     // Returns true if this robot thinks that all payloads have been moved to
     // their correct position
@@ -433,6 +434,18 @@ public:
 class SendLeaseRequests : public BT::SyncActionNode {
 public:
     SendLeaseRequests(const std::string& name, const BT::NodeConfig& config)
+        : BT::SyncActionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class AdjustLeaseTimers : public BT::SyncActionNode {
+public:
+    AdjustLeaseTimers(const std::string& name, const BT::NodeConfig& config)
         : BT::SyncActionNode(name, config) {}
 
     static BT::PortsList providedPorts() {

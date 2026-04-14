@@ -1,5 +1,6 @@
 #pragma once
 #include "definitions.h"
+#include "messages.pb.h"
 #include <variant>
 
 static const int FUEL_MAX = 100;
