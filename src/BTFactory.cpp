@@ -7,7 +7,7 @@ BT::Tree createRobotBT(Robot& robot, Position basePos) {
     BehaviorTreeFactory factory;
     factory.registerNodeType<TickGlobalTick>("TickGlobalTick");
     factory.registerNodeType<TickLocalClock>("TickLocalClock");
-    factory.registerNodeType<SetBlackboard>("SetBlackboard");
+    factory.registerNodeType<SetBlackboard_>("SetBlackboard_");
     factory.registerNodeType<Move>("Move");
     factory.registerNodeType<MissionAccomplished>("MissionAccomplished");
     factory.registerNodeType<IsMoveTask>("IsMoveTask");

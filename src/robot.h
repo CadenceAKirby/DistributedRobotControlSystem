@@ -158,9 +158,9 @@ public:
     BT::NodeStatus tick() override;
 };
 
-class SetBlackboard : public BT::SyncActionNode {
+class SetBlackboard_ : public BT::SyncActionNode {
 public:
-    SetBlackboard(const std::string& name, const BT::NodeConfig& config)
+    SetBlackboard_(const std::string& name, const BT::NodeConfig& config)
         : BT::SyncActionNode(name, config) {}
 
     static BT::PortsList providedPorts() {

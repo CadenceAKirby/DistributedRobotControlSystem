@@ -7,7 +7,7 @@
           <Sequence name="MessagingSequence">
             <TickGlobalTick name="TickGlobalTick" robot="{robot}"/>
             <TickLocalClock name="TickLocalClock" robot="{robot}"/>
-            <AdjustLeaseTimers name="AdjustLeaseTimers" robot="{robot}">
+            <AdjustLeaseTimers name="AdjustLeaseTimers" robot="{robot}"/>
             <ProcessMessages name="ProcessMessage" robot="{robot}"/>
             <ClearOutbox name="ClearOutbox" robot="{robot}"/>
           </Sequence>
@@ -59,10 +59,10 @@
               <Fallback>
                 <Sequence>
                   <IsCarryComplete robot="{robot}"/>
-                  <SetBlackboard output_key="carry_complete" value="1"/>
+                  <SetBlackboard_ output_key="{carry_complete}" value="1"/>
                   <AssignIdleTask name="AssignIdleTask" robot="{robot}"/>
                 </Sequence>
-                <SetBlackboard output_key="carry_complete" value="0"/>
+                <SetBlackboard_ output_key="{carry_complete}" value="0"/>
               </Fallback>
               <SendOnePayloadLocation name="SendOnePayloadLocation" robot="{robot}"/>
             </Sequence>

@@ -167,8 +167,8 @@ BT::NodeStatus TickGlobalTick::tick() {
     return BT::NodeStatus::SUCCESS;
 }
 
-// Class SetBlackboard
-BT::NodeStatus SetBlackboard::tick() {
+// Class SetBlackboard_
+BT::NodeStatus SetBlackboard_::tick() {
     auto valueRes = getInput<int>("value");
     if (!valueRes) {
         return BT::NodeStatus::FAILURE;
