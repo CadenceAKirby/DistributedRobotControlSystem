@@ -29,3 +29,7 @@ Two main designs
   Started with no parallel nodes, refactored to parallel nodes because I want physical actions to occur with less frequency than messaging
 
   Should I lease ack with all of the leases the acker knows about, or just the ones that conflict? I am going to ack with all leases so that the receiver of the ack has the most information with which to design a reroute. 
+
+
+TODO: make sure all lease durations are being decreased each time we adjust the local clock
+TODO: when do we transition from lease pending to an actual move?

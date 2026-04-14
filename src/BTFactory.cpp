@@ -5,6 +5,7 @@ using namespace BT;
 
 BT::Tree createRobotBT(Robot& robot, Position basePos) {
     BehaviorTreeFactory factory;
+    factory.registerNodeType<TickGlobalTick>("TickGlobalTick");
     factory.registerNodeType<TickLocalClock>("TickLocalClock");
     factory.registerNodeType<SetBlackboard>("SetBlackboard");
     factory.registerNodeType<Move>("Move");
@@ -18,11 +19,17 @@ BT::Tree createRobotBT(Robot& robot, Position basePos) {
     factory.registerNodeType<HaveCurrentLease>("HaveCurrentLease");
     factory.registerNodeType<BeginLeaseAcquisition>("BeginLeaseAcquisition");
     factory.registerNodeType<IsLoadTask>("IsLoadTask");
+    factory.registerNodeType<IsLeaseStagingTask>("IsLeaseStagingTask");
+    factory.registerNodeType<IsLeasePendingTask>("IsLeasePendingTask");
     factory.registerNodeType<IsCarryTask>("IsCarryTask");
     factory.registerNodeType<IsCarryComplete>("IsCarryComplete");
     factory.registerNodeType<AssignLoadTask>("AssignLoadTask");
     factory.registerNodeType<AssignMoveTask>("AssignMoveTask");
     factory.registerNodeType<AssignIdleTask>("AssignIdleTask");
+    factory.registerNodeType<AssignLeaseStagingTask>("AssignLeaseStagingTask");
+    factory.registerNodeType<AssignLeasePendingTask>("AssignLeasePendingTask");
+    factory.registerNodeType<StageLease>("StageLease");
+    factory.registerNodeType<SendLeaseRequests>("SendLeaseRequests");
     factory.registerNodeType<Load>("Load");
     factory.registerNodeType<Carry>("Carry");
     factory.registerNodeType<SendOnePayloadLocation>("SendOnePayloadLocation");

@@ -26,6 +26,7 @@ message LeaseRequest {
     int32 lease_id = 1;
     repeated Position positions = 2;
     int32 lease_time = 3;
+    Position goal_pos = 4;
 }
 
 message LeaseInfo {

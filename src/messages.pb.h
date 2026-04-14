@@ -697,6 +697,7 @@ class LeaseRequest final :
 
   enum : int {
     kPositionsFieldNumber = 2,
+    kGoalPosFieldNumber = 4,
     kLeaseIdFieldNumber = 1,
     kLeaseTimeFieldNumber = 3,
   };
@@ -717,6 +718,24 @@ class LeaseRequest final :
   ::robotnet::Position* add_positions();
   const ::PROTOBUF_NAMESPACE_ID::RepeatedPtrField< ::robotnet::Position >&
       positions() const;
+
+  // .robotnet.Position goal_pos = 4;
+  bool has_goal_pos() const;
+  private:
+  bool _internal_has_goal_pos() const;
+  public:
+  void clear_goal_pos();
+  const ::robotnet::Position& goal_pos() const;
+  PROTOBUF_NODISCARD ::robotnet::Position* release_goal_pos();
+  ::robotnet::Position* mutable_goal_pos();
+  void set_allocated_goal_pos(::robotnet::Position* goal_pos);
+  private:
+  const ::robotnet::Position& _internal_goal_pos() const;
+  ::robotnet::Position* _internal_mutable_goal_pos();
+  public:
+  void unsafe_arena_set_allocated_goal_pos(
+      ::robotnet::Position* goal_pos);
+  ::robotnet::Position* unsafe_arena_release_goal_pos();
 
   // int32 lease_id = 1;
   void clear_lease_id();
@@ -745,6 +764,7 @@ class LeaseRequest final :
   typedef void DestructorSkippable_;
   struct Impl_ {
     ::PROTOBUF_NAMESPACE_ID::RepeatedPtrField< ::robotnet::Position > positions_;
+    ::robotnet::Position* goal_pos_;
     int32_t lease_id_;
     int32_t lease_time_;
     mutable ::PROTOBUF_NAMESPACE_ID::internal::CachedSize _cached_size_;
@@ -2487,6 +2507,96 @@ inline void LeaseRequest::_internal_set_lease_time(int32_t value) {
 inline void LeaseRequest::set_lease_time(int32_t value) {
   _internal_set_lease_time(value);
   // @@protoc_insertion_point(field_set:robotnet.LeaseRequest.lease_time)
+}
+
+// .robotnet.Position goal_pos = 4;
+inline bool LeaseRequest::_internal_has_goal_pos() const {
+  return this != internal_default_instance() && _impl_.goal_pos_ != nullptr;
+}
+inline bool LeaseRequest::has_goal_pos() const {
+  return _internal_has_goal_pos();
+}
+inline void LeaseRequest::clear_goal_pos() {
+  if (GetArenaForAllocation() == nullptr && _impl_.goal_pos_ != nullptr) {
+    delete _impl_.goal_pos_;
+  }
+  _impl_.goal_pos_ = nullptr;
+}
+inline const ::robotnet::Position& LeaseRequest::_internal_goal_pos() const {
+  const ::robotnet::Position* p = _impl_.goal_pos_;
+  return p != nullptr ? *p : reinterpret_cast<const ::robotnet::Position&>(
+      ::robotnet::_Position_default_instance_);
+}
+inline const ::robotnet::Position& LeaseRequest::goal_pos() const {
+  // @@protoc_insertion_point(field_get:robotnet.LeaseRequest.goal_pos)
+  return _internal_goal_pos();
+}
+inline void LeaseRequest::unsafe_arena_set_allocated_goal_pos(
+    ::robotnet::Position* goal_pos) {
+  if (GetArenaForAllocation() == nullptr) {
+    delete reinterpret_cast<::PROTOBUF_NAMESPACE_ID::MessageLite*>(_impl_.goal_pos_);
+  }
+  _impl_.goal_pos_ = goal_pos;
+  if (goal_pos) {
+    
+  } else {
+    
+  }
+  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:robotnet.LeaseRequest.goal_pos)
+}
+inline ::robotnet::Position* LeaseRequest::release_goal_pos() {
+  
+  ::robotnet::Position* temp = _impl_.goal_pos_;
+  _impl_.goal_pos_ = nullptr;
+#ifdef PROTOBUF_FORCE_COPY_IN_RELEASE
+  auto* old =  reinterpret_cast<::PROTOBUF_NAMESPACE_ID::MessageLite*>(temp);
+  temp = ::PROTOBUF_NAMESPACE_ID::internal::DuplicateIfNonNull(temp);
+  if (GetArenaForAllocation() == nullptr) { delete old; }
+#else  // PROTOBUF_FORCE_COPY_IN_RELEASE
+  if (GetArenaForAllocation() != nullptr) {
+    temp = ::PROTOBUF_NAMESPACE_ID::internal::DuplicateIfNonNull(temp);
+  }
+#endif  // !PROTOBUF_FORCE_COPY_IN_RELEASE
+  return temp;
+}
+inline ::robotnet::Position* LeaseRequest::unsafe_arena_release_goal_pos() {
+  // @@protoc_insertion_point(field_release:robotnet.LeaseRequest.goal_pos)
+  
+  ::robotnet::Position* temp = _impl_.goal_pos_;
+  _impl_.goal_pos_ = nullptr;
+  return temp;
+}
+inline ::robotnet::Position* LeaseRequest::_internal_mutable_goal_pos() {
+  
+  if (_impl_.goal_pos_ == nullptr) {
+    auto* p = CreateMaybeMessage<::robotnet::Position>(GetArenaForAllocation());
+    _impl_.goal_pos_ = p;
+  }
+  return _impl_.goal_pos_;
+}
+inline ::robotnet::Position* LeaseRequest::mutable_goal_pos() {
+  ::robotnet::Position* _msg = _internal_mutable_goal_pos();
+  // @@protoc_insertion_point(field_mutable:robotnet.LeaseRequest.goal_pos)
+  return _msg;
+}
+inline void LeaseRequest::set_allocated_goal_pos(::robotnet::Position* goal_pos) {
+  ::PROTOBUF_NAMESPACE_ID::Arena* message_arena = GetArenaForAllocation();
+  if (message_arena == nullptr) {
+    delete _impl_.goal_pos_;
+  }
+  if (goal_pos) {
+    ::PROTOBUF_NAMESPACE_ID::Arena* submessage_arena =
+        ::PROTOBUF_NAMESPACE_ID::Arena::InternalGetOwningArena(goal_pos);
+    if (message_arena != submessage_arena) {
+      goal_pos = ::PROTOBUF_NAMESPACE_ID::internal::GetOwnedMessage(
+          message_arena, goal_pos, submessage_arena);
+    }
+    
+  } else {
+    
+  }
+  _impl_.goal_pos_ = goal_pos;
+  // @@protoc_insertion_point(field_set_allocated:robotnet.LeaseRequest.goal_pos)
 }
 
 // -------------------------------------------------------------------

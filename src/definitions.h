@@ -1,7 +1,13 @@
 #pragma once
+#include <cmath>
 #include <string>
 #include <SFML/Graphics.hpp>
 #include <unordered_set>
+
+static const double ROBOT_FAILURE_MARGIN_TICKS = 10.0;
+static const double NETWORK_MARGIN_TICKS = 5.0;
+// Worst case clock drift is delta .01 time units per tree tick
+static const double WORST_CASE_CLOCK_DRIFT_DELTA = 0.1; 
 
 struct Position {
     int row;
@@ -27,14 +33,20 @@ struct hash<Position> {
 };
 }  // namespace std
 
-static const double LEASE_TIME = 10.0;
+// Uses the lease data to determine how long lease should be for
+double calculateLeaseTime(const std::unordered_set<Position>& positions);
+
+inline int calculateLeaseStagingTime(const std::unordered_set<Position>& positions) {
+    // Crude first attempt, can develop more complex algorithm if needed
+    return static_cast<int>(std::round(calculateLeaseTime(positions))); 
+}
 
 struct Lease {
     // message id of the lease that was sent
-    int id; 
-    std::unordered_set<Position> positions; 
-    Position goalPos; 
-    double duration = LEASE_TIME; 
+    const int id; 
+    const std::unordered_set<Position> positions; 
+    const Position goalPos; 
+    double duration; 
 
     bool operator==(const Lease& other) const {
         return id == other.id;

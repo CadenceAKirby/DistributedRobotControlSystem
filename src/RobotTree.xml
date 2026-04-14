@@ -5,11 +5,21 @@
       <Sequence name="MainSequence">
         <ParallelAll>
           <Sequence name="MessagingSequence">
+            <TickGlobalTick name="TickGlobalTick" robot="{robot}"/>
             <TickLocalClock name="TickLocalClock" robot="{robot}"/>
             <ProcessMessages name="ProcessMessage" robot="{robot}"/>
             <ClearOutbox name="ClearOutbox" robot="{robot}"/>
           </Sequence>
           <Fallback name="ControlFallback">
+            <Sequence>
+              <IsLeaseStagingTask robot="{robot}"/>
+              <StageLease robot="{robot}"/>
+              <AssignLeasePendingTask robot="{robot}"/>
+            </Sequence>
+            <Sequence>
+              <IsLeasePendingTask robot="{robot}"/> <! TODO: abandon lease if we dont get a majority of acks in a certain time>
+              <SendLeaseRequests robot="{robot}"/> <! TODO: send LeaseRequests periodically not each tick>
+            </Sequence>
             <Sequence>
               <IsMoveTask robot = "{robot}" />
               <Move name="Move" robot="{robot}"/>
@@ -23,7 +33,7 @@
                                       robot="{robot}"
                                       payloadId = "{payloadId}"/>
                 </Sequence>
-                <AssignIdleTask name="AssignIdleGas" robot="{robot}"/>
+                <AssignIdleTask name="AssignIdleTask" robot="{robot}"/>
               </Fallback>
             </Sequence>
             <Sequence>
@@ -73,7 +83,7 @@
                 <Sequence>
                   <BeginLeaseAcquisition name="BeginLeaseAcquisition" 
                                         robot="{robot}"/>
-                  <AssignIdleTask name="AssignIdleTask" 
+                  <AssignLeaseStagingTask name="AssignLeaseStagingTask" 
                                   robot="{robot}"/>
                 </Sequence>
               </Fallback>
@@ -84,6 +94,5 @@
     </Fallback>
   </BehaviorTree>
 </root>
-
 
 
