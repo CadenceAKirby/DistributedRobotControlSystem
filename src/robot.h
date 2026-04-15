@@ -114,7 +114,7 @@ public:
     void assignLeasePendingTask();
     void createLease(); 
     void tickTask(); 
-    void adjustLeaseTimer(int robotId);
+    void adjustLeaseTimers();
 
     // Returns true if this robot thinks that all payloads have been moved to
     // their correct position

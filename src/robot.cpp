@@ -124,13 +124,21 @@ void Robot::tickTask() {
     }, currTask);
 }
 
-void Robot::adjustLeaseTimer(int robotId) {
-    if (knownLeases.find(robotId) != knownLeases.end()) {
-        Lease knownLease = knownLeases.at(robotId); 
-        knownLease.timeLeft -= clockRate; 
-        if (knownLease.timeLeft <= 0) {
-            knownLeases.erase(robotId); 
+void Robot::adjustLeaseTimers() {
+    std::vector<int> robotIdsWithExpiredLeases;
+    // Adjust lease times
+    for (const auto& [robotId, knownLease] : knownLeases) {
+        if (knownLeases.find(robotId) != knownLeases.end()) {
+            Lease knownLease = knownLeases.at(robotId); 
+            knownLease.timeLeft -= clockRate; 
+            if (knownLease.timeLeft <= 0) {
+                robotIdsWithExpiredLeases.push_back(robotId); 
+            }
         }
+    }
+    // Delete expired leases
+    for (int robotId : robotIdsWithExpiredLeases) {
+        knownLeases.erase(robotId); 
     }
 }
 
@@ -813,9 +821,7 @@ BT::NodeStatus AdjustLeaseTimers::tick() {
     if (currLease != nullptr) {
         currLease->timeLeft -= robot->getClockRate();
     }
-    for (const auto& [robotId, knownLease] : robot->getKnownLeases()) {
-        robot->adjustLeaseTimer(robotId); 
-    }
+    robot->adjustLeaseTimers(); 
 
     return BT::NodeStatus::SUCCESS;
 }
@@ -1080,7 +1086,6 @@ BT::NodeStatus ProcessMessages::tick() {
             }
         }
     }
-
     return BT::NodeStatus::SUCCESS;
 };
 

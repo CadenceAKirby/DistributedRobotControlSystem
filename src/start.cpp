@@ -231,6 +231,7 @@ int main() {
                     sendOneMsg(msg, robots, recipientId);
                 }
             }
+            robot.clearOutbox(); 
         }
 
         for (const Robot& robot : robots) {

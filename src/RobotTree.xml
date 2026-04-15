@@ -9,7 +9,7 @@
             <TickLocalClock name="TickLocalClock" robot="{robot}"/>
             <AdjustLeaseTimers name="AdjustLeaseTimers" robot="{robot}"/>
             <ProcessMessages name="ProcessMessage" robot="{robot}"/>
-            <ClearOutbox name="ClearOutbox" robot="{robot}"/>
+            <!-- <ClearOutbox name="ClearOutbox" robot="{robot}"/> -->
           </Sequence>
           <Fallback name="ControlFallback">
             <Sequence>
