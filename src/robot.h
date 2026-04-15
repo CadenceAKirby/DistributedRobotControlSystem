@@ -122,16 +122,18 @@ public:
 };
 
 
-class Move : public BT::SyncActionNode {
+class Move : public BT::StatefulActionNode {
 public:
     Move(const std::string& name, const BT::NodeConfig& config) 
-        : BT::SyncActionNode(name, config) {}
+        : BT::StatefulActionNode(name, config) {}
 
     static BT::PortsList providedPorts() {
         return {BT::InputPort<Robot*>("robot")};
     }
     
-    BT::NodeStatus tick() override;
+    BT::NodeStatus onStart() override;
+    BT::NodeStatus onRunning() override;
+    void onHalted() override {}
 };
 
 class TickLocalClock : public BT::SyncActionNode {
@@ -344,16 +346,18 @@ public:
     BT::NodeStatus tick() override;
 };
 
-class Carry : public BT::SyncActionNode {
+class Carry : public BT::StatefulActionNode {
 public:
     Carry(const std::string& name, const BT::NodeConfig& config)
-        : BT::SyncActionNode(name, config) {}
+        : BT::StatefulActionNode(name, config) {}
 
     static BT::PortsList providedPorts() {
         return {BT::InputPort<Robot*>("robot")};
     }
 
-    BT::NodeStatus tick() override;
+    BT::NodeStatus onStart() override;
+    BT::NodeStatus onRunning() override;
+    void onHalted() override {}
 };
 
 class AssignLoadTask : public BT::SyncActionNode {
@@ -419,16 +423,18 @@ public:
     BT::NodeStatus tick() override;
 };
 
-class StageLease : public BT::SyncActionNode {
+class StageLease : public BT::StatefulActionNode {
 public:
     StageLease(const std::string& name, const BT::NodeConfig& config)
-        : BT::SyncActionNode(name, config) {}
+        : BT::StatefulActionNode(name, config) {}
 
     static BT::PortsList providedPorts() {
         return {BT::InputPort<Robot*>("robot")};
     }
 
-    BT::NodeStatus tick() override;
+    BT::NodeStatus onStart() override;
+    BT::NodeStatus onRunning() override;
+    void onHalted() override {}
 };
 
 class SendLeaseRequests : public BT::SyncActionNode {
@@ -491,14 +497,16 @@ public:
     BT::NodeStatus tick() override;
 };
 
-class Load : public BT::SyncActionNode {
+class Load : public BT::StatefulActionNode {
 public:
     Load(const std::string& name, const BT::NodeConfig& config) 
-        : BT::SyncActionNode(name, config) {}
+        : BT::StatefulActionNode(name, config) {}
 
     static BT::PortsList providedPorts() {
         return {BT::InputPort<Robot*>("robot")};
     }
     
-    BT::NodeStatus tick() override;
+    BT::NodeStatus onStart() override;
+    BT::NodeStatus onRunning() override;
+    void onHalted() override {}
 };

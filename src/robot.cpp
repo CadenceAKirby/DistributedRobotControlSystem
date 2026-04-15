@@ -6,7 +6,6 @@
 #include <random>
 #include "messages.pb.h"
 
-
 // Class Robot
 
 Robot::Robot(int id, int numRobots, int mapSize, Position pos, const sf::Color& color,
@@ -179,40 +178,47 @@ BT::NodeStatus SetBlackboard_::tick() {
 }
 
 // Class Move
-BT::NodeStatus Move::tick() {
-    
-    auto robotRes = getInput<Robot*>("robot");
+BT::NodeStatus runMove(Move& node) {
+    auto robotRes = node.getInput<Robot*>("robot");
     if (!robotRes) {
-        return BT::NodeStatus::FAILURE; 
+        return BT::NodeStatus::FAILURE;
     }
     Robot* robot = robotRes.value();
 
     const Moving& moveTask = std::get<Moving>(robot->getTask());
     if (moveTask.goalPos == robot->getPos()) {
-        robot->assignIdleTask(); 
+        robot->assignIdleTask();
     }
     if (moveTask.tick < NUM_TICKS) {
-        robot->tickTask(); 
-        return BT::NodeStatus::RUNNING; 
+        robot->tickTask();
+        return BT::NodeStatus::RUNNING;
     }
 
-    auto [newRow, newCol] = robot->getPos(); 
+    auto [newRow, newCol] = robot->getPos();
     if (!robot->isMoveTask()) {
-        return BT::NodeStatus::FAILURE; 
-    }   
+        return BT::NodeStatus::FAILURE;
+    }
     if (moveTask.goalPos.row > robot->getPos().row) {
         newRow += 1;
     } else if (moveTask.goalPos.row < robot->getPos().row) {
-        newRow -=1;
+        newRow -= 1;
     }
     if (moveTask.goalPos.col > robot->getPos().col) {
         newCol += 1;
     } else if (moveTask.goalPos.col < robot->getPos().col) {
-        newCol -=1;
+        newCol -= 1;
     }
     Position newPos = {newRow, newCol};
     robot->moveTo(newPos);
     return BT::NodeStatus::SUCCESS;
+}
+
+BT::NodeStatus Move::onStart() {
+    return runMove(*this);
+}
+
+BT::NodeStatus Move::onRunning() {
+    return runMove(*this);
 }
 
 // Class MissionAccomplished
@@ -743,8 +749,8 @@ BT::NodeStatus AssignLeasePendingTask::tick() {
 }
 
 // Class StageLease
-BT::NodeStatus StageLease::tick() {
-    auto robotRes = getInput<Robot*>("robot");
+BT::NodeStatus runStageLease(StageLease& node) {
+    auto robotRes = node.getInput<Robot*>("robot");
     if (!robotRes) {
         return BT::NodeStatus::FAILURE;
     }
@@ -758,10 +764,18 @@ BT::NodeStatus StageLease::tick() {
     }
     const LeaseStaging& leaseStagingTask = std::get<LeaseStaging>(robot->getTask());
     if (leaseStagingTask.tick < leaseStagingTask.waitTicks) {
-        robot->tickTask(); 
-        return BT::NodeStatus::RUNNING; 
+        robot->tickTask();
+        return BT::NodeStatus::RUNNING;
     }
     return BT::NodeStatus::SUCCESS;
+}
+
+BT::NodeStatus StageLease::onStart() {
+    return runStageLease(*this);
+}
+
+BT::NodeStatus StageLease::onRunning() {
+    return runStageLease(*this);
 }
 
 // Class SendLeaseRequests
@@ -806,9 +820,9 @@ BT::NodeStatus AdjustLeaseTimers::tick() {
 }
 
 // Class Load
-BT::NodeStatus Load::tick() {
+BT::NodeStatus runLoad(Load& node) {
     std::cout << "Load!" << std::endl;
-    auto robotRes = getInput<Robot*>("robot");
+    auto robotRes = node.getInput<Robot*>("robot");
     if (!robotRes) {
         return BT::NodeStatus::FAILURE;
     }
@@ -818,35 +832,40 @@ BT::NodeStatus Load::tick() {
         return BT::NodeStatus::FAILURE;
     }
     if (!robot->isLoadTask()) {
-        return BT::NodeStatus::FAILURE; 
-    }   
+        return BT::NodeStatus::FAILURE;
+    }
     const Loading& loadTask = std::get<Loading>(robot->getTask());
     if (loadTask.tick < NUM_TICKS) {
-        robot->tickTask(); 
-        return BT::NodeStatus::RUNNING; 
+        robot->tickTask();
+        return BT::NodeStatus::RUNNING;
     }
-    // Make sure the payload we are loading is still at the top layer at our current pos
     const std::set<Payload> payloadsAtMyPos = robot->getPayloadsAtMyPos();
     if (payloadsAtMyPos.empty()) {
-        // Should be impossible without collision
-        robot->assignIdleTask();
-        std::cout << "Impossible" << std::endl; 
-    }
-    if (payloadsAtMyPos.begin()->id != loadTask.payloadId) {
-        // should also be impossible state 
         robot->assignIdleTask();
         std::cout << "Impossible" << std::endl;
     }
-    robot->assignCarryTask(loadTask.payloadId, 
-                    robot->getPayloads().at(loadTask.payloadId).payload.goalPos, 
-                    robot->getPayloads().at(loadTask.payloadId).payload.goalLayer); 
+    if (payloadsAtMyPos.begin()->id != loadTask.payloadId) {
+        robot->assignIdleTask();
+        std::cout << "Impossible" << std::endl;
+    }
+    robot->assignCarryTask(loadTask.payloadId,
+                    robot->getPayloads().at(loadTask.payloadId).payload.goalPos,
+                    robot->getPayloads().at(loadTask.payloadId).payload.goalLayer);
     return BT::NodeStatus::SUCCESS;
-};
+}
+
+BT::NodeStatus Load::onStart() {
+    return runLoad(*this);
+}
+
+BT::NodeStatus Load::onRunning() {
+    return runLoad(*this);
+}
 
 // Class Carry
-BT::NodeStatus Carry::tick() {
+BT::NodeStatus runCarry(Carry& node) {
     std::cout << "Carry!" << std::endl;
-    auto robotRes = getInput<Robot*>("robot");
+    auto robotRes = node.getInput<Robot*>("robot");
     if (!robotRes) {
         return BT::NodeStatus::FAILURE;
     }
@@ -857,23 +876,20 @@ BT::NodeStatus Carry::tick() {
     }
 
     if (!robot->isCarryTask()) {
-        return BT::NodeStatus::FAILURE; 
-    }   
+        return BT::NodeStatus::FAILURE;
+    }
     const Carrying& carryTask = std::get<Carrying>(robot->getTask());
     if (carryTask.tick < NUM_TICKS) {
         robot->tickTask();
         return BT::NodeStatus::RUNNING;
     }
 
-    // Make sure the payload we are carrying is still at our current position
     const std::set<Payload> payloadsAtMyPos = robot->getPayloadsAtMyPos();
     if (payloadsAtMyPos.empty()) {
-        // Should be impossible without collision
         robot->assignIdleTask();
-        std::cout << "Impossible" << std::endl; 
+        std::cout << "Impossible" << std::endl;
     }
     if (payloadsAtMyPos.begin()->id != carryTask.payloadId) {
-        // should also be impossible state 
         robot->assignIdleTask();
         std::cout << "Impossible" << std::endl;
     }
@@ -881,18 +897,26 @@ BT::NodeStatus Carry::tick() {
     if (carryTask.goalPos.row > robot->getPos().row) {
         newRow += 1;
     } else if (carryTask.goalPos.row < robot->getPos().row) {
-        newRow -=1;
+        newRow -= 1;
     }
     if (carryTask.goalPos.col > robot->getPos().col) {
         newCol += 1;
     } else if (carryTask.goalPos.col < robot->getPos().col) {
-        newCol -=1;
+        newCol -= 1;
     }
     Position newPos = {newRow, newCol};
     robot->moveTo(newPos);
-    robot->tickLampClock(carryTask.payloadId); 
+    robot->tickLampClock(carryTask.payloadId);
     return BT::NodeStatus::SUCCESS;
-};
+}
+
+BT::NodeStatus Carry::onStart() {
+    return runCarry(*this);
+}
+
+BT::NodeStatus Carry::onRunning() {
+    return runCarry(*this);
+}
 
 // Class SendOnePayloadLocation
 BT::NodeStatus SendOnePayloadLocation::tick() {
