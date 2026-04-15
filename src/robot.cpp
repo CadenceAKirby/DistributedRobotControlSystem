@@ -188,6 +188,7 @@ BT::NodeStatus runMove(Move& node) {
     const Moving& moveTask = std::get<Moving>(robot->getTask());
     if (moveTask.goalPos == robot->getPos()) {
         robot->assignIdleTask();
+        return BT::NodeStatus::SUCCESS;
     }
     if (moveTask.tick < NUM_TICKS) {
         robot->tickTask();
@@ -341,7 +342,7 @@ BT::NodeStatus HaveAcquiredLease::tick() {
     if (leaseAttempt == nullptr) {
         return BT::NodeStatus::FAILURE;
     }
-    if (leaseAttempt->acks.size() > robot->getNumRobots() / 2 + 1) {
+    if (leaseAttempt->acks.size() >= robot->getNumRobots() / 2 + 1) {
         setOutput("goalRow", leaseAttempt->lease.goalPos.row);
         setOutput("goalCol", leaseAttempt->lease.goalPos.col);
         robot->createLease(); 
@@ -549,7 +550,7 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
         Lease lease = {
             robot->getLeaseId(),
             bestLeasePositions,
-            robot->getPayloads().at(bestPayloadId.has_value()).payload.goalPos,
+            robot->getPayloads().at(bestPayloadId.value()).payload.goalPos,
             calculateLeaseTime(bestLeasePositions),
             calculateLeaseTime(bestLeasePositions)
         };
@@ -974,6 +975,7 @@ BT::NodeStatus ProcessMessages::tick() {
         switch (msg.body_case()) {
             case robotnet::RobotMessage::kPayloadLocation: {
                 robot->updatePayload(msg.payload_location(), msg.sender_id());
+                break;
             }
             case robotnet::RobotMessage::kLeaseAck: {
                 // Ignore if we don't have a current lease we are trying to acquire
@@ -1010,7 +1012,7 @@ BT::NodeStatus ProcessMessages::tick() {
                         }
                     }
                 }
-                
+                break;
             }
             case robotnet::RobotMessage::kLeaseReq: {
                 
@@ -1074,6 +1076,7 @@ BT::NodeStatus ProcessMessages::tick() {
                     }
                 }
                 robot->addToOutbox(ackMsg); 
+                break;
             }
         }
     }

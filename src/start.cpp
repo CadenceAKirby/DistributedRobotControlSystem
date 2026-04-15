@@ -13,7 +13,7 @@
 #include "definitions.h"
 
 static const int MAX_ROBOTS = 8; 
-static const auto SLEEP_TIME = std::chrono::milliseconds(500);
+static const auto SLEEP_TIME = std::chrono::milliseconds(50);
 
 namespace {
 
