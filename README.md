@@ -26,6 +26,8 @@ Two main designs
 
   Assumption: we can use local clocks if we build in margin for clock drift because we don't need super fine-grained synchronization and missions are short enough where drift will not be too bad throughout the span of the mission
 
+  Assumption: all paths must be calculated from robot's base point because when we return home we just reverse the way we came. 
+
   Started with no parallel nodes, refactored to parallel nodes because I want physical actions to occur with less frequency than messaging
 
   Should I lease ack with all of the leases the acker knows about, or just the ones that conflict? I am going to ack with all leases so that the receiver of the ack has the most information with which to design a reroute. 
@@ -33,3 +35,5 @@ Two main designs
 
 TODO: make sure all lease durations are being decreased each time we adjust the local clock
 TODO: when do we transition from lease pending to an actual move?
+TOOD: need to process lease requests in certain order (if we have two conflicting leases which 
+one should get the affirmative ack?)

@@ -9,7 +9,7 @@ float computePythDist(Position p1, Position p2) {
     return std::sqrt(dRow * dRow + dCol * dCol);
 }
 
-double calculateLeaseTime(const std::unordered_set<Position>& positions) {
+double calculateLeaseTime(const std::vector<Position>& positions) {
 
     int moveTime = static_cast<double>(positions.size()) * NUM_TICKS;
     double loadTime = NUM_TICKS;

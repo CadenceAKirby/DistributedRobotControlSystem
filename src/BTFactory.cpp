@@ -13,7 +13,7 @@ BT::Tree createRobotBT(Robot& robot, Position basePos) {
     factory.registerNodeType<IsMoveTask>("IsMoveTask");
     factory.registerNodeType<IsMoveComplete>("IsMoveComplete");
     factory.registerNodeType<IsIdleTask>("IsIdleTask");
-    factory.registerNodeType<IsOnTopOfPayload>("IsOnTopOfPayload");
+    factory.registerNodeType<IsOnTopOfMoveablePayload>("IsOnTopOfMoveablePayload");
     factory.registerNodeType<IsAcquiringLease>("IsAcquiringLease");
     factory.registerNodeType<HaveAcquiredLease>("HaveAcquiredLease");
     factory.registerNodeType<HaveCurrentLease>("HaveCurrentLease");
@@ -24,6 +24,7 @@ BT::Tree createRobotBT(Robot& robot, Position basePos) {
     factory.registerNodeType<IsCarryTask>("IsCarryTask");
     factory.registerNodeType<IsCarryComplete>("IsCarryComplete");
     factory.registerNodeType<AssignLoadTask>("AssignLoadTask");
+    factory.registerNodeType<AssignCarryTask>("AssignCarryTask");
     factory.registerNodeType<AssignMoveTask>("AssignMoveTask");
     factory.registerNodeType<AssignIdleTask>("AssignIdleTask");
     factory.registerNodeType<AssignLeaseStagingTask>("AssignLeaseStagingTask");

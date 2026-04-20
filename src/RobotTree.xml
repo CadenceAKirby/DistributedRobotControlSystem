@@ -25,10 +25,12 @@
                       robot="{robot}"
                       goalRow="{leaseGoalRow}"
                       goalCol="{leaseGoalCol}"/>
+                  <SetBlackboard_ output_key="{returning_to_base}" value="0"/>
                   <AssignMoveTask name="AssignMoveTask" 
                       robot="{robot}"
                       goalRow="{leaseGoalRow}"
-                      goalCol="{leaseGoalCol}"/>
+                      goalCol="{leaseGoalCol}"
+                      returning_to_base="{returning_to_base}"/>
                 </Sequence>
                 <SendLeaseRequests robot="{robot}"/> <! TODO: send LeaseRequests periodically not each tick>
               </Fallback>
@@ -37,21 +39,12 @@
               <IsMoveTask robot = "{robot}" />
               <Move name="Move" robot="{robot}"/>
               <IsMoveComplete robot="{robot}"/>
-              <Fallback>
-                <Sequence>
-                  <IsOnTopOfPayload name="OnTopOfPayload" 
-                                        robot="{robot}"
-                                        payloadId = "{payloadId}"/>
-                  <AssignLoadTask name="AssignLoadTask" 
-                                      robot="{robot}"
-                                      payloadId = "{payloadId}"/>
-                </Sequence>
-                <AssignIdleTask name="AssignIdleTask" robot="{robot}"/>
-              </Fallback>
+              <AssignIdleTask name = "AssignIdleTask" robot="{robot}"/>
             </Sequence>
             <Sequence>
               <IsLoadTask robot="{robot}"/>
               <Load name="Load" robot="{robot}"/>
+              <AssignCarryTask robot="{robot}"/>
             </Sequence>
             <Sequence>
               <IsCarryTask robot="{robot}"/>
@@ -86,12 +79,22 @@
                   </Fallback>
                 </Sequence> -->
                 <Sequence>
+                  <IsOnTopOfMoveablePayload name="IsOnTopOfMoveablePayload" 
+                                        robot="{robot}"
+                                        payloadId = "{payloadId}"/>
+                  <AssignLoadTask name="AssignLoadTask" 
+                                      robot="{robot}"
+                                      payloadId = "{payloadId}"/>
+                </Sequence>
+                <Sequence>
                   <HaveCurrentLease name="HaveCurrentLease" 
                                     robot="{robot}"/>
+                  <SetBlackboard_ output_key="{returning_to_base}" value="1"/>
                   <AssignMoveTask name="AssignMoveTask" 
                                   robot="{robot}" 
                                   goalRow="{baseRow}"
-                                  goalCol="{baseCol}"/>
+                                  goalCol="{baseCol}"
+                                  returning_to_base="{returning_to_base}"/>
                 </Sequence>
                 <Sequence>
                   <BeginLeaseAcquisition name="BeginLeaseAcquisition" 

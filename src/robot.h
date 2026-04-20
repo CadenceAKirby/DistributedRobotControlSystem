@@ -77,7 +77,8 @@ public:
     Lease* getCurrLease(); 
     LeaseAttempt* getLeaseAttempt();
     const std::unordered_map<int, Lease>& getKnownLeases() const {return knownLeases;}
-    void addToKnownLeases(int senderId, const Lease& lease) {knownLeases.insert({senderId, {lease}});}
+    void addToKnownLeases(int senderId, const Lease& lease);
+    void removeKnownLease(int senderId) {knownLeases.erase(senderId);}
     bool hasLease() const {return currLease.has_value();}
     bool hasLeaseAttempt() const {return leaseAttempt.has_value();}
     void setLeaseAttempt(const LeaseAttempt& attempt) {
@@ -97,9 +98,10 @@ public:
     bool isCarryTask() const {return isState<Carrying>(currTask);}
     bool isLeaseStagingTask() const {return isState<LeaseStaging>(currTask);}
     bool isLeasePendingTask() const {return isState<LeasePending>(currTask);}
+    bool isStuckTask() const {return isState<Stuck>(currTask);}
     const Task& getTask() const {return currTask;}
-    void assignMoveTask(const Position& goalPos) {
-        currTask = Moving{0, goalPos};
+    void assignMoveTask(const Position& goalPos, bool returningToBase) {
+        currTask = Moving{0, goalPos, returningToBase};
     }
     void assignIdleTask() {
         currTask = Idle{};
@@ -110,11 +112,15 @@ public:
     void assignCarryTask(int payloadId, Position goalPos, int goalLayer) {
         currTask = Carrying{0, payloadId, goalPos, goalLayer};
     }
+    void assignStuckTask() {
+        currTask = Stuck{}; 
+    }
     void assignLeaseStagingTask(); 
     void assignLeasePendingTask();
     void createLease(); 
     void tickTask(); 
-    void adjustLeaseTimers();
+    void adjustKnownLeaseTimers();
+    int getInboxSize() {return inbox.size();}
 
     // Returns true if this robot thinks that all payloads have been moved to
     // their correct position
@@ -221,9 +227,9 @@ public:
     BT::NodeStatus tick() override;
 };
 
-class IsOnTopOfPayload : public BT::ConditionNode {
+class IsOnTopOfMoveablePayload : public BT::ConditionNode {
 public:
-    IsOnTopOfPayload(const std::string& name, const BT::NodeConfig& config)
+    IsOnTopOfMoveablePayload(const std::string& name, const BT::NodeConfig& config)
         : BT::ConditionNode(name, config) {}
 
     static BT::PortsList providedPorts() {
@@ -373,6 +379,18 @@ public:
     BT::NodeStatus tick() override;
 };
 
+class AssignCarryTask : public BT::SyncActionNode {
+public:
+    AssignCarryTask(const std::string& name, const BT::NodeConfig& config)
+        : BT::SyncActionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
 class AssignMoveTask : public BT::SyncActionNode {
 public:
     AssignMoveTask(const std::string& name, const BT::NodeConfig& config)
@@ -380,6 +398,7 @@ public:
 
     static BT::PortsList providedPorts() {
         return {BT::InputPort<Robot*>("robot"),
+                BT::InputPort<int>("returning_to_base"),
                 BT::InputPort<int>("goalRow"),
                 BT::InputPort<int>("goalCol")};
     }

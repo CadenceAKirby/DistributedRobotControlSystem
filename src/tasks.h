@@ -12,6 +12,7 @@ struct Idle {};
 struct Moving {
     int tick; 
     Position goalPos;
+    bool returningToBase; 
 };
 struct Fueling {};
 struct Loading {
@@ -36,7 +37,10 @@ struct LeasePending {
     robotnet::RobotMessage fullLeaseReqMsg;
 };
 
-using Task = std::variant<Idle, Moving, Fueling, Loading, Carrying, LeaseStaging, LeasePending>;
+struct Stuck {};
+
+using Task = std::variant<Idle, Moving, Fueling, Loading, Carrying, 
+                        LeaseStaging, LeasePending, Stuck>;
 
 template <typename T>
 bool isState(const Task& task) {

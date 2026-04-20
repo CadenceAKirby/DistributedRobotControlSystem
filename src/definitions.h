@@ -34,18 +34,17 @@ struct hash<Position> {
 }  // namespace std
 
 // Uses the lease data to determine how long lease should be for
-double calculateLeaseTime(const std::unordered_set<Position>& positions);
+double calculateLeaseTime(const std::vector<Position>& positions);
 
-inline int calculateLeaseStagingTime(const std::unordered_set<Position>& positions) {
+inline int calculateLeaseStagingTime(const std::vector<Position>& positions) {
     // Crude first attempt, can develop more complex algorithm if needed
-    return static_cast<int>(std::round(calculateLeaseTime(positions))); 
+    return static_cast<int>(std::round(calculateLeaseTime(positions) / 5)); 
 }
 
 struct Lease {
     // message id of the lease that was sent
     const int id; 
-    const std::unordered_set<Position> positions; 
-    const Position goalPos; 
+    const std::vector<Position> positions; 
     const double duration;
     double timeLeft;  
 
@@ -67,6 +66,7 @@ struct LeaseAttempt {
     Lease lease; 
     // ids of robots who have acked this lease
     std::unordered_set<int> acks; 
+    int payloadId; // Which payload we are going after
 };
 
 struct Payload {

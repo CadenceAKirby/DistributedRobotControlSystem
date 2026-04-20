@@ -11,9 +11,10 @@
 #include <yaml-cpp/yaml.h>
 #include "messages.pb.h"
 #include "definitions.h"
+#include "logger.h"
 
 static const int MAX_ROBOTS = 8; 
-static const auto SLEEP_TIME = std::chrono::milliseconds(50);
+static const auto SLEEP_TIME = std::chrono::milliseconds(500);
 
 namespace {
 
@@ -130,15 +131,20 @@ void sendOneMsg(robotnet::RobotMessage msg, std::vector<Robot>& robots,
     robots[recipientId].addToInbox(msg);
 }
 
-void massSendMsg(robotnet::RobotMessage msg, std::vector<Robot>& robots) {
+void massSendMsg(robotnet::RobotMessage msg, std::vector<Robot>& robots, int senderId) {
     for (Robot& recipient : robots) {
-        recipient.addToInbox(msg); 
+        // Don't send to self
+        if (recipient.getId() != senderId) {
+            recipient.addToInbox(msg); 
+        }
     }
 }
 
 }  // namespace
 
 int main() {
+    initLogFile("simulation.log");
+    logLine("simulation start");
     YAML::Node mission = YAML::LoadFile("src/mission.yaml");
     int rows = mission["grid"]["rows"].as<int>();
     int cols = mission["grid"]["cols"].as<int>();
@@ -204,6 +210,7 @@ int main() {
         trees.push_back(std::move(tree));
     }
     validateRobotIdsMatchIndices(robots);
+    int simulationTick = 0;
 
     while (window.isOpen()) {
         sf::Event event;
@@ -213,6 +220,7 @@ int main() {
             }
         }
 
+        logLine("tick " + std::to_string(simulationTick));
         const std::vector<Position> previousPositions = collectRobotPositions(robots);
         robotPayloadSensorUpdate(robots, payloadStates);
         for (PayloadState& payloadState : payloadStates) {
@@ -226,7 +234,7 @@ int main() {
             for (robotnet::RobotMessage msg : robot.getOutbox()) {
                 int recipientId = msg.recipient_id();
                 if (recipientId == -1) {
-                    massSendMsg(msg, robots);
+                    massSendMsg(msg, robots, robot.getId());
                 } else {
                     sendOneMsg(msg, robots, recipientId);
                 }
@@ -292,6 +300,7 @@ int main() {
 
         window.display();
         checkGameState(previousPositions, robots);
+        simulationTick++;
         std::this_thread::sleep_for(SLEEP_TIME);
     }
 

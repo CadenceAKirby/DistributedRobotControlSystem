@@ -56,7 +56,6 @@ PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORIT
 PROTOBUF_CONSTEXPR LeaseRequest::LeaseRequest(
     ::_pbi::ConstantInitialized): _impl_{
     /*decltype(_impl_.positions_)*/{}
-  , /*decltype(_impl_.goal_pos_)*/nullptr
   , /*decltype(_impl_.lease_id_)*/0
   , /*decltype(_impl_.lease_time_)*/0
   , /*decltype(_impl_._cached_size_)*/{}} {}
@@ -72,7 +71,6 @@ PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORIT
 PROTOBUF_CONSTEXPR LeaseInfo::LeaseInfo(
     ::_pbi::ConstantInitialized): _impl_{
     /*decltype(_impl_.positions_)*/{}
-  , /*decltype(_impl_.goal_pos_)*/nullptr
   , /*decltype(_impl_.holder_robot_id_)*/0
   , /*decltype(_impl_.lease_id_)*/0
   , /*decltype(_impl_.lease_time_)*/0
@@ -199,7 +197,6 @@ const uint32_t TableStruct_messages_2eproto::offsets[] PROTOBUF_SECTION_VARIABLE
   PROTOBUF_FIELD_OFFSET(::robotnet::LeaseRequest, _impl_.lease_id_),
   PROTOBUF_FIELD_OFFSET(::robotnet::LeaseRequest, _impl_.positions_),
   PROTOBUF_FIELD_OFFSET(::robotnet::LeaseRequest, _impl_.lease_time_),
-  PROTOBUF_FIELD_OFFSET(::robotnet::LeaseRequest, _impl_.goal_pos_),
   ~0u,  // no _has_bits_
   PROTOBUF_FIELD_OFFSET(::robotnet::LeaseInfo, _internal_metadata_),
   ~0u,  // no _extensions_
@@ -210,7 +207,6 @@ const uint32_t TableStruct_messages_2eproto::offsets[] PROTOBUF_SECTION_VARIABLE
   PROTOBUF_FIELD_OFFSET(::robotnet::LeaseInfo, _impl_.lease_id_),
   PROTOBUF_FIELD_OFFSET(::robotnet::LeaseInfo, _impl_.lease_time_),
   PROTOBUF_FIELD_OFFSET(::robotnet::LeaseInfo, _impl_.positions_),
-  PROTOBUF_FIELD_OFFSET(::robotnet::LeaseInfo, _impl_.goal_pos_),
   ~0u,  // no _has_bits_
   PROTOBUF_FIELD_OFFSET(::robotnet::LeaseAck, _internal_metadata_),
   ~0u,  // no _extensions_
@@ -259,12 +255,12 @@ static const ::_pbi::MigrationSchema schemas[] PROTOBUF_SECTION_VARIABLE(protode
   { 0, -1, -1, sizeof(::robotnet::RobotMessage)},
   { 17, -1, -1, sizeof(::robotnet::Position)},
   { 25, -1, -1, sizeof(::robotnet::LeaseRequest)},
-  { 35, -1, -1, sizeof(::robotnet::LeaseInfo)},
-  { 46, -1, -1, sizeof(::robotnet::LeaseAck)},
-  { 55, -1, -1, sizeof(::robotnet::TerminateLease)},
-  { 63, -1, -1, sizeof(::robotnet::TerminateLeaseAck)},
-  { 71, -1, -1, sizeof(::robotnet::PayloadLocation)},
-  { 82, -1, -1, sizeof(::robotnet::PayloadLocations)},
+  { 34, -1, -1, sizeof(::robotnet::LeaseInfo)},
+  { 44, -1, -1, sizeof(::robotnet::LeaseAck)},
+  { 53, -1, -1, sizeof(::robotnet::TerminateLease)},
+  { 61, -1, -1, sizeof(::robotnet::TerminateLeaseAck)},
+  { 69, -1, -1, sizeof(::robotnet::PayloadLocation)},
+  { 80, -1, -1, sizeof(::robotnet::PayloadLocations)},
 };
 
 static const ::_pb::Message* const file_default_instances[] = {
@@ -291,30 +287,28 @@ const char descriptor_table_protodef_messages_2eproto[] PROTOBUF_SECTION_VARIABL
   "\000\022.\n\nterm_lease\030\t \001(\0132\030.robotnet.Termina"
   "teLeaseH\000\0225\n\016term_lease_ack\030\n \001(\0132\033.robo"
   "tnet.TerminateLeaseAckH\000B\006\n\004body\"$\n\010Posi"
-  "tion\022\013\n\003row\030\001 \001(\005\022\013\n\003col\030\002 \001(\005\"\201\001\n\014Lease"
-  "Request\022\020\n\010lease_id\030\001 \001(\005\022%\n\tpositions\030\002"
-  " \003(\0132\022.robotnet.Position\022\022\n\nlease_time\030\003"
-  " \001(\005\022$\n\010goal_pos\030\004 \001(\0132\022.robotnet.Positi"
-  "on\"\227\001\n\tLeaseInfo\022\027\n\017holder_robot_id\030\001 \001("
+  "tion\022\013\n\003row\030\001 \001(\005\022\013\n\003col\030\002 \001(\005\"[\n\014LeaseR"
+  "equest\022\020\n\010lease_id\030\001 \001(\005\022%\n\tpositions\030\002 "
+  "\003(\0132\022.robotnet.Position\022\022\n\nlease_time\030\003 "
+  "\001(\005\"q\n\tLeaseInfo\022\027\n\017holder_robot_id\030\001 \001("
   "\005\022\020\n\010lease_id\030\002 \001(\005\022\022\n\nlease_time\030\003 \001(\005\022"
-  "%\n\tpositions\030\004 \003(\0132\022.robotnet.Position\022$"
-  "\n\010goal_pos\030\005 \001(\0132\022.robotnet.Position\"`\n\010"
-  "LeaseAck\022\020\n\010lease_id\030\001 \001(\005\022\027\n\017affirmativ"
-  "e_ack\030\002 \001(\010\022)\n\014known_leases\030\003 \003(\0132\023.robo"
-  "tnet.LeaseInfo\"C\n\016TerminateLease\022\027\n\017leas"
-  "e_sender_id\030\001 \001(\005\022\030\n\020lease_message_id\030\002 "
-  "\001(\005\"J\n\021TerminateLeaseAck\022\035\n\025ack_message_"
-  "sender_id\030\001 \001(\005\022\026\n\016ack_message_id\030\002 \001(\005\""
-  "{\n\017PayloadLocation\022\022\n\npayload_id\030\001 \001(\005\022\037"
-  "\n\003pos\030\002 \001(\0132\022.robotnet.Position\022\r\n\005layer"
-  "\030\003 \001(\005\022\022\n\nlamp_clock\030\004 \001(\005\022\020\n\010carrying\030\005"
-  " \001(\010\"G\n\020PayloadLocations\0223\n\020payload_loca"
-  "tion\030\001 \003(\0132\031.robotnet.PayloadLocationb\006p"
-  "roto3"
+  "%\n\tpositions\030\004 \003(\0132\022.robotnet.Position\"`"
+  "\n\010LeaseAck\022\020\n\010lease_id\030\001 \001(\005\022\027\n\017affirmat"
+  "ive_ack\030\002 \001(\010\022)\n\014known_leases\030\003 \003(\0132\023.ro"
+  "botnet.LeaseInfo\"C\n\016TerminateLease\022\027\n\017le"
+  "ase_sender_id\030\001 \001(\005\022\030\n\020lease_message_id\030"
+  "\002 \001(\005\"J\n\021TerminateLeaseAck\022\035\n\025ack_messag"
+  "e_sender_id\030\001 \001(\005\022\026\n\016ack_message_id\030\002 \001("
+  "\005\"{\n\017PayloadLocation\022\022\n\npayload_id\030\001 \001(\005"
+  "\022\037\n\003pos\030\002 \001(\0132\022.robotnet.Position\022\r\n\005lay"
+  "er\030\003 \001(\005\022\022\n\nlamp_clock\030\004 \001(\005\022\020\n\010carrying"
+  "\030\005 \001(\010\"G\n\020PayloadLocations\0223\n\020payload_lo"
+  "cation\030\001 \003(\0132\031.robotnet.PayloadLocationb"
+  "\006proto3"
   ;
 static ::_pbi::once_flag descriptor_table_messages_2eproto_once;
 const ::_pbi::DescriptorTable descriptor_table_messages_2eproto = {
-    false, false, 1205, descriptor_table_protodef_messages_2eproto,
+    false, false, 1127, descriptor_table_protodef_messages_2eproto,
     "messages.proto",
     &descriptor_table_messages_2eproto_once, nullptr, 0, 9,
     schemas, file_default_instances, TableStruct_messages_2eproto::offsets,
@@ -1201,13 +1195,8 @@ void Position::InternalSwap(Position* other) {
 
 class LeaseRequest::_Internal {
  public:
-  static const ::robotnet::Position& goal_pos(const LeaseRequest* msg);
 };
 
-const ::robotnet::Position&
-LeaseRequest::_Internal::goal_pos(const LeaseRequest* msg) {
-  return *msg->_impl_.goal_pos_;
-}
 LeaseRequest::LeaseRequest(::PROTOBUF_NAMESPACE_ID::Arena* arena,
                          bool is_message_owned)
   : ::PROTOBUF_NAMESPACE_ID::Message(arena, is_message_owned) {
@@ -1219,15 +1208,11 @@ LeaseRequest::LeaseRequest(const LeaseRequest& from)
   LeaseRequest* const _this = this; (void)_this;
   new (&_impl_) Impl_{
       decltype(_impl_.positions_){from._impl_.positions_}
-    , decltype(_impl_.goal_pos_){nullptr}
     , decltype(_impl_.lease_id_){}
     , decltype(_impl_.lease_time_){}
     , /*decltype(_impl_._cached_size_)*/{}};
 
   _internal_metadata_.MergeFrom<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(from._internal_metadata_);
-  if (from._internal_has_goal_pos()) {
-    _this->_impl_.goal_pos_ = new ::robotnet::Position(*from._impl_.goal_pos_);
-  }
   ::memcpy(&_impl_.lease_id_, &from._impl_.lease_id_,
     static_cast<size_t>(reinterpret_cast<char*>(&_impl_.lease_time_) -
     reinterpret_cast<char*>(&_impl_.lease_id_)) + sizeof(_impl_.lease_time_));
@@ -1240,7 +1225,6 @@ inline void LeaseRequest::SharedCtor(
   (void)is_message_owned;
   new (&_impl_) Impl_{
       decltype(_impl_.positions_){arena}
-    , decltype(_impl_.goal_pos_){nullptr}
     , decltype(_impl_.lease_id_){0}
     , decltype(_impl_.lease_time_){0}
     , /*decltype(_impl_._cached_size_)*/{}
@@ -1259,7 +1243,6 @@ LeaseRequest::~LeaseRequest() {
 inline void LeaseRequest::SharedDtor() {
   GOOGLE_DCHECK(GetArenaForAllocation() == nullptr);
   _impl_.positions_.~RepeatedPtrField();
-  if (this != internal_default_instance()) delete _impl_.goal_pos_;
 }
 
 void LeaseRequest::SetCachedSize(int size) const {
@@ -1273,10 +1256,6 @@ void LeaseRequest::Clear() {
   (void) cached_has_bits;
 
   _impl_.positions_.Clear();
-  if (GetArenaForAllocation() == nullptr && _impl_.goal_pos_ != nullptr) {
-    delete _impl_.goal_pos_;
-  }
-  _impl_.goal_pos_ = nullptr;
   ::memset(&_impl_.lease_id_, 0, static_cast<size_t>(
       reinterpret_cast<char*>(&_impl_.lease_time_) -
       reinterpret_cast<char*>(&_impl_.lease_id_)) + sizeof(_impl_.lease_time_));
@@ -1314,14 +1293,6 @@ const char* LeaseRequest::_InternalParse(const char* ptr, ::_pbi::ParseContext* 
       case 3:
         if (PROTOBUF_PREDICT_TRUE(static_cast<uint8_t>(tag) == 24)) {
           _impl_.lease_time_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint32(&ptr);
-          CHK_(ptr);
-        } else
-          goto handle_unusual;
-        continue;
-      // .robotnet.Position goal_pos = 4;
-      case 4:
-        if (PROTOBUF_PREDICT_TRUE(static_cast<uint8_t>(tag) == 34)) {
-          ptr = ctx->ParseMessage(_internal_mutable_goal_pos(), ptr);
           CHK_(ptr);
         } else
           goto handle_unusual;
@@ -1375,13 +1346,6 @@ uint8_t* LeaseRequest::_InternalSerialize(
     target = ::_pbi::WireFormatLite::WriteInt32ToArray(3, this->_internal_lease_time(), target);
   }
 
-  // .robotnet.Position goal_pos = 4;
-  if (this->_internal_has_goal_pos()) {
-    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::
-      InternalWriteMessage(4, _Internal::goal_pos(this),
-        _Internal::goal_pos(this).GetCachedSize(), target, stream);
-  }
-
   if (PROTOBUF_PREDICT_FALSE(_internal_metadata_.have_unknown_fields())) {
     target = ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
         _internal_metadata_.unknown_fields<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(::PROTOBUF_NAMESPACE_ID::UnknownFieldSet::default_instance), target, stream);
@@ -1403,13 +1367,6 @@ size_t LeaseRequest::ByteSizeLong() const {
   for (const auto& msg : this->_impl_.positions_) {
     total_size +=
       ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::MessageSize(msg);
-  }
-
-  // .robotnet.Position goal_pos = 4;
-  if (this->_internal_has_goal_pos()) {
-    total_size += 1 +
-      ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::MessageSize(
-        *_impl_.goal_pos_);
   }
 
   // int32 lease_id = 1;
@@ -1441,10 +1398,6 @@ void LeaseRequest::MergeImpl(::PROTOBUF_NAMESPACE_ID::Message& to_msg, const ::P
   (void) cached_has_bits;
 
   _this->_impl_.positions_.MergeFrom(from._impl_.positions_);
-  if (from._internal_has_goal_pos()) {
-    _this->_internal_mutable_goal_pos()->::robotnet::Position::MergeFrom(
-        from._internal_goal_pos());
-  }
   if (from._internal_lease_id() != 0) {
     _this->_internal_set_lease_id(from._internal_lease_id());
   }
@@ -1472,9 +1425,9 @@ void LeaseRequest::InternalSwap(LeaseRequest* other) {
   ::PROTOBUF_NAMESPACE_ID::internal::memswap<
       PROTOBUF_FIELD_OFFSET(LeaseRequest, _impl_.lease_time_)
       + sizeof(LeaseRequest::_impl_.lease_time_)
-      - PROTOBUF_FIELD_OFFSET(LeaseRequest, _impl_.goal_pos_)>(
-          reinterpret_cast<char*>(&_impl_.goal_pos_),
-          reinterpret_cast<char*>(&other->_impl_.goal_pos_));
+      - PROTOBUF_FIELD_OFFSET(LeaseRequest, _impl_.lease_id_)>(
+          reinterpret_cast<char*>(&_impl_.lease_id_),
+          reinterpret_cast<char*>(&other->_impl_.lease_id_));
 }
 
 ::PROTOBUF_NAMESPACE_ID::Metadata LeaseRequest::GetMetadata() const {
@@ -1487,13 +1440,8 @@ void LeaseRequest::InternalSwap(LeaseRequest* other) {
 
 class LeaseInfo::_Internal {
  public:
-  static const ::robotnet::Position& goal_pos(const LeaseInfo* msg);
 };
 
-const ::robotnet::Position&
-LeaseInfo::_Internal::goal_pos(const LeaseInfo* msg) {
-  return *msg->_impl_.goal_pos_;
-}
 LeaseInfo::LeaseInfo(::PROTOBUF_NAMESPACE_ID::Arena* arena,
                          bool is_message_owned)
   : ::PROTOBUF_NAMESPACE_ID::Message(arena, is_message_owned) {
@@ -1505,16 +1453,12 @@ LeaseInfo::LeaseInfo(const LeaseInfo& from)
   LeaseInfo* const _this = this; (void)_this;
   new (&_impl_) Impl_{
       decltype(_impl_.positions_){from._impl_.positions_}
-    , decltype(_impl_.goal_pos_){nullptr}
     , decltype(_impl_.holder_robot_id_){}
     , decltype(_impl_.lease_id_){}
     , decltype(_impl_.lease_time_){}
     , /*decltype(_impl_._cached_size_)*/{}};
 
   _internal_metadata_.MergeFrom<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(from._internal_metadata_);
-  if (from._internal_has_goal_pos()) {
-    _this->_impl_.goal_pos_ = new ::robotnet::Position(*from._impl_.goal_pos_);
-  }
   ::memcpy(&_impl_.holder_robot_id_, &from._impl_.holder_robot_id_,
     static_cast<size_t>(reinterpret_cast<char*>(&_impl_.lease_time_) -
     reinterpret_cast<char*>(&_impl_.holder_robot_id_)) + sizeof(_impl_.lease_time_));
@@ -1527,7 +1471,6 @@ inline void LeaseInfo::SharedCtor(
   (void)is_message_owned;
   new (&_impl_) Impl_{
       decltype(_impl_.positions_){arena}
-    , decltype(_impl_.goal_pos_){nullptr}
     , decltype(_impl_.holder_robot_id_){0}
     , decltype(_impl_.lease_id_){0}
     , decltype(_impl_.lease_time_){0}
@@ -1547,7 +1490,6 @@ LeaseInfo::~LeaseInfo() {
 inline void LeaseInfo::SharedDtor() {
   GOOGLE_DCHECK(GetArenaForAllocation() == nullptr);
   _impl_.positions_.~RepeatedPtrField();
-  if (this != internal_default_instance()) delete _impl_.goal_pos_;
 }
 
 void LeaseInfo::SetCachedSize(int size) const {
@@ -1561,10 +1503,6 @@ void LeaseInfo::Clear() {
   (void) cached_has_bits;
 
   _impl_.positions_.Clear();
-  if (GetArenaForAllocation() == nullptr && _impl_.goal_pos_ != nullptr) {
-    delete _impl_.goal_pos_;
-  }
-  _impl_.goal_pos_ = nullptr;
   ::memset(&_impl_.holder_robot_id_, 0, static_cast<size_t>(
       reinterpret_cast<char*>(&_impl_.lease_time_) -
       reinterpret_cast<char*>(&_impl_.holder_robot_id_)) + sizeof(_impl_.lease_time_));
@@ -1611,14 +1549,6 @@ const char* LeaseInfo::_InternalParse(const char* ptr, ::_pbi::ParseContext* ctx
             CHK_(ptr);
             if (!ctx->DataAvailable(ptr)) break;
           } while (::PROTOBUF_NAMESPACE_ID::internal::ExpectTag<34>(ptr));
-        } else
-          goto handle_unusual;
-        continue;
-      // .robotnet.Position goal_pos = 5;
-      case 5:
-        if (PROTOBUF_PREDICT_TRUE(static_cast<uint8_t>(tag) == 42)) {
-          ptr = ctx->ParseMessage(_internal_mutable_goal_pos(), ptr);
-          CHK_(ptr);
         } else
           goto handle_unusual;
         continue;
@@ -1677,13 +1607,6 @@ uint8_t* LeaseInfo::_InternalSerialize(
         InternalWriteMessage(4, repfield, repfield.GetCachedSize(), target, stream);
   }
 
-  // .robotnet.Position goal_pos = 5;
-  if (this->_internal_has_goal_pos()) {
-    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::
-      InternalWriteMessage(5, _Internal::goal_pos(this),
-        _Internal::goal_pos(this).GetCachedSize(), target, stream);
-  }
-
   if (PROTOBUF_PREDICT_FALSE(_internal_metadata_.have_unknown_fields())) {
     target = ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
         _internal_metadata_.unknown_fields<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(::PROTOBUF_NAMESPACE_ID::UnknownFieldSet::default_instance), target, stream);
@@ -1705,13 +1628,6 @@ size_t LeaseInfo::ByteSizeLong() const {
   for (const auto& msg : this->_impl_.positions_) {
     total_size +=
       ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::MessageSize(msg);
-  }
-
-  // .robotnet.Position goal_pos = 5;
-  if (this->_internal_has_goal_pos()) {
-    total_size += 1 +
-      ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::MessageSize(
-        *_impl_.goal_pos_);
   }
 
   // int32 holder_robot_id = 1;
@@ -1748,10 +1664,6 @@ void LeaseInfo::MergeImpl(::PROTOBUF_NAMESPACE_ID::Message& to_msg, const ::PROT
   (void) cached_has_bits;
 
   _this->_impl_.positions_.MergeFrom(from._impl_.positions_);
-  if (from._internal_has_goal_pos()) {
-    _this->_internal_mutable_goal_pos()->::robotnet::Position::MergeFrom(
-        from._internal_goal_pos());
-  }
   if (from._internal_holder_robot_id() != 0) {
     _this->_internal_set_holder_robot_id(from._internal_holder_robot_id());
   }
@@ -1782,9 +1694,9 @@ void LeaseInfo::InternalSwap(LeaseInfo* other) {
   ::PROTOBUF_NAMESPACE_ID::internal::memswap<
       PROTOBUF_FIELD_OFFSET(LeaseInfo, _impl_.lease_time_)
       + sizeof(LeaseInfo::_impl_.lease_time_)
-      - PROTOBUF_FIELD_OFFSET(LeaseInfo, _impl_.goal_pos_)>(
-          reinterpret_cast<char*>(&_impl_.goal_pos_),
-          reinterpret_cast<char*>(&other->_impl_.goal_pos_));
+      - PROTOBUF_FIELD_OFFSET(LeaseInfo, _impl_.holder_robot_id_)>(
+          reinterpret_cast<char*>(&_impl_.holder_robot_id_),
+          reinterpret_cast<char*>(&other->_impl_.holder_robot_id_));
 }
 
 ::PROTOBUF_NAMESPACE_ID::Metadata LeaseInfo::GetMetadata() const {
