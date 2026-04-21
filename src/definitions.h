@@ -38,7 +38,7 @@ double calculateLeaseTime(const std::vector<Position>& positions);
 
 inline int calculateLeaseStagingTime(const std::vector<Position>& positions) {
     // Crude first attempt, can develop more complex algorithm if needed
-    return static_cast<int>(std::round(calculateLeaseTime(positions) / 5)); 
+    return static_cast<int>(std::round(calculateLeaseTime(positions) / 10)); 
 }
 
 struct Lease {
@@ -115,3 +115,4 @@ struct LamportStamp {
 };
 
 float computePythDist(Position p1, Position p2);
+std::string toString(const Lease& lease);

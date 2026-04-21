@@ -5,7 +5,8 @@
 
 static const int FUEL_MAX = 100;
 // how many game ticks to perform one action (MOVE, CARRY, LOAD)
-static const int NUM_TICKS = 3;
+static const int ACTION_TICKS = 6;
+static const int MSG_TICKS = ACTION_TICKS / 2; 
 static const double LEASE_PENDING_WAIT_TIME = 10; 
 
 struct Idle {};
@@ -35,6 +36,7 @@ struct LeasePending {
     double leaseCreationTime;
     double timeBeforeRevoke;
     robotnet::RobotMessage fullLeaseReqMsg;
+    int ticksBeforeResend; 
 };
 
 struct Stuck {};

@@ -5,8 +5,7 @@ using namespace BT;
 
 BT::Tree createRobotBT(Robot& robot, Position basePos) {
     BehaviorTreeFactory factory;
-    factory.registerNodeType<TickGlobalTick>("TickGlobalTick");
-    factory.registerNodeType<TickLocalClock>("TickLocalClock");
+    factory.registerNodeType<ServiceTick>("ServiceTick");
     factory.registerNodeType<SetBlackboard_>("SetBlackboard_");
     factory.registerNodeType<Move>("Move");
     factory.registerNodeType<MissionAccomplished>("MissionAccomplished");
@@ -31,12 +30,9 @@ BT::Tree createRobotBT(Robot& robot, Position basePos) {
     factory.registerNodeType<AssignLeasePendingTask>("AssignLeasePendingTask");
     factory.registerNodeType<StageLease>("StageLease");
     factory.registerNodeType<SendLeaseRequests>("SendLeaseRequests");
-    factory.registerNodeType<AdjustLeaseTimers>("AdjustLeaseTimers");
     factory.registerNodeType<Load>("Load");
     factory.registerNodeType<Carry>("Carry");
     factory.registerNodeType<SendOnePayloadLocation>("SendOnePayloadLocation");
-    factory.registerNodeType<ProcessMessages>("ProcessMessages");
-    factory.registerNodeType<ClearOutbox>("ClearOutbox");
     auto bb = BT::Blackboard::create();
     bb->set("robot", &robot);
     bb->set("baseRow", basePos.row);

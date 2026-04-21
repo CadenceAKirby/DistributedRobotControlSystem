@@ -2,15 +2,15 @@
   <BehaviorTree ID="MainTree">
     <Fallback>
       <MissionAccomplished robot="{robot}"/>
-      <Sequence name="MainSequence">
-        <ParallelAll>
-          <Sequence name="MessagingSequence">
+      <ReactiveSequence name="MainSequence">
+        <ServiceTick name="ServiceTick" robot="{robot}" />
+          <!-- <Sequence name="MessagingSequence">
             <TickGlobalTick name="TickGlobalTick" robot="{robot}"/>
             <TickLocalClock name="TickLocalClock" robot="{robot}"/>
             <AdjustLeaseTimers name="AdjustLeaseTimers" robot="{robot}"/>
-            <ProcessMessages name="ProcessMessage" robot="{robot}"/>
+            <ProcessMessages name="ProcessMessage" robot="{robot}"/> -->
             <!-- <ClearOutbox name="ClearOutbox" robot="{robot}"/> -->
-          </Sequence>
+          <!-- </Sequence> -->
           <Fallback name="ControlFallback">
             <Sequence>
               <IsLeaseStagingTask robot="{robot}"/>
@@ -105,8 +105,7 @@
               </Fallback>
             </Sequence>       
           </Fallback>
-        </ParallelAll>
-      </Sequence>
+      </ReactiveSequence>
     </Fallback>
   </BehaviorTree>
 </root>

@@ -14,7 +14,7 @@
 #include "logger.h"
 
 static const int MAX_ROBOTS = 8; 
-static const auto SLEEP_TIME = std::chrono::milliseconds(500);
+static const auto SLEEP_TIME = std::chrono::milliseconds(100);
 
 namespace {
 
@@ -242,12 +242,12 @@ int main() {
             robot.clearOutbox(); 
         }
 
-        for (const Robot& robot : robots) {
+        for (Robot& robot : robots) {
             if (!robot.isCarryTask()) {
                 continue;
             }
 
-            const Carrying& carryTask = std::get<Carrying>(robot.getTask());
+            Carrying& carryTask = std::get<Carrying>(robot.getTask());
             const auto payloadStateIt = std::find_if(
                 payloadStates.begin(),
                 payloadStates.end(),

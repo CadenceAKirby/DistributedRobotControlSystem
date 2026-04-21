@@ -85,6 +85,7 @@ public:
          leaseAttempt.emplace(std::move(attempt));
     }
     void clearLeaseAttempt() {leaseAttempt = std::nullopt;}
+    void clearCurrLease() {currLease = std::nullopt;}
     double getLocalClock() const {return localClock;}
     double getClockRate() const {return clockRate;}
     void tickLocalClock() {localClock += clockRate;}
@@ -99,7 +100,7 @@ public:
     bool isLeaseStagingTask() const {return isState<LeaseStaging>(currTask);}
     bool isLeasePendingTask() const {return isState<LeasePending>(currTask);}
     bool isStuckTask() const {return isState<Stuck>(currTask);}
-    const Task& getTask() const {return currTask;}
+    Task& getTask() {return currTask;}
     void assignMoveTask(const Position& goalPos, bool returningToBase) {
         currTask = Moving{0, goalPos, returningToBase};
     }
@@ -142,21 +143,9 @@ public:
     void onHalted() override {}
 };
 
-class TickLocalClock : public BT::SyncActionNode {
+class ServiceTick : public BT::SyncActionNode {
 public:
-    TickLocalClock(const std::string& name, const BT::NodeConfig& config)
-        : BT::SyncActionNode(name, config) {}
-
-    static BT::PortsList providedPorts() {
-        return {BT::InputPort<Robot*>("robot")};
-    }
-
-    BT::NodeStatus tick() override;
-};
-
-class TickGlobalTick : public BT::SyncActionNode {
-public:
-    TickGlobalTick(const std::string& name, const BT::NodeConfig& config)
+    ServiceTick(const std::string& name, const BT::NodeConfig& config)
         : BT::SyncActionNode(name, config) {}
 
     static BT::PortsList providedPorts() {
@@ -468,45 +457,9 @@ public:
     BT::NodeStatus tick() override;
 };
 
-class AdjustLeaseTimers : public BT::SyncActionNode {
-public:
-    AdjustLeaseTimers(const std::string& name, const BT::NodeConfig& config)
-        : BT::SyncActionNode(name, config) {}
-
-    static BT::PortsList providedPorts() {
-        return {BT::InputPort<Robot*>("robot")};
-    }
-
-    BT::NodeStatus tick() override;
-};
-
 class SendOnePayloadLocation : public BT::SyncActionNode {
 public:
     SendOnePayloadLocation(const std::string& name, const BT::NodeConfig& config)
-        : BT::SyncActionNode(name, config) {}
-
-    static BT::PortsList providedPorts() {
-        return {BT::InputPort<Robot*>("robot")};
-    }
-
-    BT::NodeStatus tick() override;
-};
-
-class ProcessMessages : public BT::SyncActionNode {
-public:
-    ProcessMessages(const std::string& name, const BT::NodeConfig& config)
-        : BT::SyncActionNode(name, config) {}
-
-    static BT::PortsList providedPorts() {
-        return {BT::InputPort<Robot*>("robot")};
-    }
-
-    BT::NodeStatus tick() override;
-};
-
-class ClearOutbox : public BT::SyncActionNode {
-public:
-    ClearOutbox(const std::string& name, const BT::NodeConfig& config)
         : BT::SyncActionNode(name, config) {}
 
     static BT::PortsList providedPorts() {
