@@ -18,6 +18,7 @@ class Robot {
     int fuel; 
     Task currTask;
     std::set<Payload> payloadsAtMyPos; // payloads that exist at this robot's current pos
+    std::unordered_map<Position, SensorData> sensorInput; 
     std::vector<robotnet::RobotMessage> inbox; 
     std::vector<robotnet::RobotMessage> outbox; 
     int globalTickCount;
@@ -46,13 +47,10 @@ public:
     int getMapSize() const {return mapSize;}
     const std::unordered_map<int, PayloadState>& getPayloads() const {return payloads;}
     void updateOnePayloadLoc(int payloadId, Position newPos); 
-    const std::set<Payload>& 
-        getPayloadsAtMyPos() const {return payloadsAtMyPos;}
+    const std::set<Payload> getPayloadsAtMyPos() const;
     const std::unordered_map<int, int>& getPayloadId2LampClock() const 
         {return payloadId2LampClock;}
-    void setPayloadsAtMyPos(std::set<Payload>& ps) {
-        payloadsAtMyPos = ps;
-    }
+    void setSensorInput(std::vector<SensorData> input);
     void addToOutbox(robotnet::RobotMessage msg) {
         outbox.push_back(msg);  
     }

@@ -179,6 +179,7 @@ bool Robot::missionAccomplished() {
                 return false;
         }
     }
+    std::cout << "Mission Accomplished" << std::endl;
     return true; 
 }
 
@@ -307,7 +308,12 @@ void Robot::addToKnownLeases(int senderId, const Lease& lease) {
 }
 
 void Robot::updateOnePayloadLoc(int payloadId, Position newPos) {
-    payloads.at(payloadId).payload.currPos = newPos; 
+    Payload& payload = payloads.at(payloadId).payload;
+    payload.currPos = newPos;
+
+    if (newPos == payload.goalPos) {
+        payload.currLayer = payload.goalLayer;
+    }
 }
 
 // Class ServiceTick
@@ -351,6 +357,25 @@ BT::NodeStatus ServiceTick::tick() {
     robot->adjustKnownLeaseTimers(); 
     processMessages(robot); 
     return BT::NodeStatus::SUCCESS;
+}
+
+const std::set<Payload> Robot::getPayloadsAtMyPos() const {
+    std::set<Payload> payloads; 
+    for (const auto& [pos, sensorData] : sensorInput) {
+        for (const Payload& payload : sensorData.payloads) {
+            if (payload.currPos == pos) {
+                payloads.insert(payload); 
+            }
+        }
+    }
+    return payloads; 
+}
+
+void Robot::setSensorInput(std::vector<SensorData> input) {
+    sensorInput.clear(); 
+    for (const SensorData& sd : input) {
+        sensorInput.insert({sd.loc, sd}); 
+    }
 }
 
 // Class SetBlackboard_

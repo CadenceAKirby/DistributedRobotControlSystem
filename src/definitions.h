@@ -114,5 +114,11 @@ struct LamportStamp {
 
 };
 
+struct SensorData {
+    Position loc; 
+    const std::vector<Payload> payloads;
+    const int robotId; 
+}; 
+
 float computePythDist(Position p1, Position p2);
 std::string toString(const Lease& lease);

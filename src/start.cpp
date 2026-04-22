@@ -14,7 +14,7 @@
 #include "logger.h"
 
 static const int MAX_ROBOTS = 8; 
-static const auto SLEEP_TIME = std::chrono::milliseconds(100);
+static const auto SLEEP_TIME = std::chrono::milliseconds(10000);
 
 namespace {
 
@@ -85,13 +85,35 @@ void syncCarriedPayloadPositions(std::vector<PayloadState>& payloadStates,
 void robotPayloadSensorUpdate(std::vector<Robot>& robots, 
                             const std::vector<PayloadState>& payloadStates) {
     for (Robot& robot : robots) {
-        std::set<Payload> payloadsAtMyPos;
-        for (const PayloadState& payloadState : payloadStates) {
-            if (payloadState.payload.currPos == robot.getPos()) {
-                payloadsAtMyPos.insert(payloadState.payload);
+        std::vector<SensorData> sensorInput;
+        const Position robotPos = robot.getPos();
+
+        for (int rowDelta = -1; rowDelta <= 1; ++rowDelta) {
+            for (int colDelta = -1; colDelta <= 1; ++colDelta) {
+                const Position sensedPos{
+                    robotPos.row + rowDelta,
+                    robotPos.col + colDelta
+                };
+
+                if (sensedPos.row < 0 || sensedPos.col < 0 ||
+                    sensedPos.row >= robot.getMapSize() ||
+                    sensedPos.col >= robot.getMapSize()) {
+                    continue;
+                }
+
+                std::vector<Payload> payloadsAtPos;
+                for (const PayloadState& payloadState : payloadStates) {
+                    if (payloadState.payload.currPos == sensedPos) {
+                        payloadsAtPos.push_back(payloadState.payload);
+                    }
+                }
+
+                sensorInput.push_back(
+                    SensorData{sensedPos, std::move(payloadsAtPos), robot.getId()});
             }
         }
-        robot.setPayloadsAtMyPos(payloadsAtMyPos);
+
+        robot.setSensorInput(std::move(sensorInput));
     }
 }
 
