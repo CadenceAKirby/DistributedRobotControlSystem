@@ -39,7 +39,17 @@
               <IsMoveTask robot = "{robot}" />
               <Move name="Move" robot="{robot}"/>
               <IsMoveComplete robot="{robot}"/>
-              <AssignIdleTask name = "AssignIdleTask" robot="{robot}"/>
+              <Fallback>
+                <Sequence>
+                  <IsReadyToLoad name="IsReadyToLoad" 
+                                 robot="{robot}"
+                                 payloadId = "{payloadId}"/>
+                  <AssignLoadTask name="AssignLoadTask" 
+                                  robot="{robot}"
+                                  payloadId = "{payloadId}"/>
+                </Sequence>
+                <AssignIdleTask name = "AssignIdleTask" robot="{robot}"/>
+              </Fallback>
             </Sequence>
             <Sequence>
               <IsLoadTask robot="{robot}"/>
@@ -49,15 +59,11 @@
             <Sequence>
               <IsCarryTask robot="{robot}"/>
               <Carry name="Carry" robot="{robot}"/>
-              <Fallback>
+              <SendOnePayloadLocation name="SendOnePayloadLocation" robot="{robot}"/>
                 <Sequence>
                   <IsCarryComplete robot="{robot}"/>
-                  <SetBlackboard_ output_key="{carry_complete}" value="1"/>
                   <AssignIdleTask name="AssignIdleTask" robot="{robot}"/>
                 </Sequence>
-                <SetBlackboard_ output_key="{carry_complete}" value="0"/>
-              </Fallback>
-              <SendOnePayloadLocation name="SendOnePayloadLocation" robot="{robot}"/>
             </Sequence>
             <Sequence>
               <IsIdleTask robot = "{robot}"/>
@@ -78,14 +84,6 @@
                     <AlwaysSuccess/>
                   </Fallback>
                 </Sequence> -->
-                <Sequence>
-                  <IsOnTopOfMoveablePayload name="IsOnTopOfMoveablePayload" 
-                                        robot="{robot}"
-                                        payloadId = "{payloadId}"/>
-                  <AssignLoadTask name="AssignLoadTask" 
-                                      robot="{robot}"
-                                      payloadId = "{payloadId}"/>
-                </Sequence>
                 <Sequence>
                   <HaveCurrentLease name="HaveCurrentLease" 
                                     robot="{robot}"/>
@@ -109,5 +107,3 @@
     </Fallback>
   </BehaviorTree>
 </root>
-
-

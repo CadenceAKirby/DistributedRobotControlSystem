@@ -27,6 +27,41 @@ std::vector<Position> collectRobotPositions(const std::vector<Robot>& robots) {
     return positions;
 }
 
+bool isLaterLamportStamp(const LamportStamp& lhs, const LamportStamp& rhs) {
+    if (lhs.clock != rhs.clock) {
+        return lhs.clock > rhs.clock;
+    }
+    return lhs.senderId > rhs.senderId;
+}
+
+void reconcilePayloadStatesFromRobots(std::vector<PayloadState>& payloadStates,
+                                      const std::vector<Robot>& robots) {
+    for (PayloadState& payloadState : payloadStates) {
+        LamportStamp bestStamp{-1, -1};
+        bool found = false;
+
+        for (const Robot& robot : robots) {
+            const auto payloadIt = robot.getPayloads().find(payloadState.payload.id);
+            if (payloadIt == robot.getPayloads().end()) {
+                continue;
+            }
+
+            const auto clockIt = robot.getPayloadId2LampClock().find(payloadState.payload.id);
+            if (clockIt == robot.getPayloadId2LampClock().end()) {
+                continue;
+            }
+
+            const LamportStamp candidateStamp{clockIt->second, robot.getId()};
+            if (!found || isLaterLamportStamp(candidateStamp, bestStamp)) {
+                payloadState.payload.currPos = payloadIt->second.payload.currPos;
+                payloadState.payload.currLayer = payloadIt->second.payload.currLayer;
+                bestStamp = candidateStamp;
+                found = true;
+            }
+        }
+    }
+}
+
 void syncCarriedPayloadPositions(std::vector<PayloadState>& payloadStates,
                                  const std::vector<Robot>& robots) {
     for (PayloadState& payloadState : payloadStates) {
@@ -241,6 +276,7 @@ int main() {
             }
             robot.clearOutbox(); 
         }
+        reconcilePayloadStatesFromRobots(payloadStates, robots);
 
         for (Robot& robot : robots) {
             if (!robot.isCarryTask()) {

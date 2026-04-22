@@ -45,6 +45,7 @@ public:
     int getNumRobots() const {return numRobots;}
     int getMapSize() const {return mapSize;}
     const std::unordered_map<int, PayloadState>& getPayloads() const {return payloads;}
+    void updateOnePayloadLoc(int payloadId, Position newPos); 
     const std::set<Payload>& 
         getPayloadsAtMyPos() const {return payloadsAtMyPos;}
     const std::unordered_map<int, int>& getPayloadId2LampClock() const 
@@ -216,9 +217,9 @@ public:
     BT::NodeStatus tick() override;
 };
 
-class IsOnTopOfMoveablePayload : public BT::ConditionNode {
+class IsReadyToLoad : public BT::ConditionNode {
 public:
-    IsOnTopOfMoveablePayload(const std::string& name, const BT::NodeConfig& config)
+    IsReadyToLoad(const std::string& name, const BT::NodeConfig& config)
         : BT::ConditionNode(name, config) {}
 
     static BT::PortsList providedPorts() {

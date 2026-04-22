@@ -52,9 +52,9 @@ void processMessages(Robot* robot) {
                             std::to_string(msg.sender_id()) +
                             " lease_id=" + std::to_string(msg.lease_ack().lease_id()));
                 } else {
-                    // robot->clearLeaseAttempt(); 
-                    // robot->assignIdleTask(); 
-                    // robot->removeKnownLease(robot->getId()); 
+                    robot->clearLeaseAttempt(); 
+                    robot->assignIdleTask(); 
+                    robot->removeKnownLease(robot->getId()); 
                 }
                 break;
             }
@@ -89,7 +89,7 @@ void processMessages(Robot* robot) {
 
                 // If we are in lease staging and we are going to ack a lease that conlicts 
                 // with our lease attempt we need to kill our attempt
-                if (robot->hasLeaseAttempt()) {
+                if (robot->hasLeaseAttempt() && robot->isLeaseStagingTask()) {
                     for (const Position& pos : robot->getLeaseAttempt()->lease.positions) {
                         if (incomingLeasePositionsSet.find(pos) != incomingLeasePositionsSet.end()) {
                             robot->clearLeaseAttempt(); 
@@ -153,20 +153,6 @@ void processMessages(Robot* robot) {
     }
 };
 
-// BT::NodeStatus ProcessMessages::tick() {
-//     auto robotRes = getInput<Robot*>("robot");
-//     if (!robotRes) {
-//         return BT::NodeStatus::FAILURE;
-//     }
-
-//     Robot* robot = robotRes.value();
-//     if (robot == nullptr) {
-//         return BT::NodeStatus::FAILURE;
-//     }
-
-//     processMessages(robot);
-//     return BT::NodeStatus::SUCCESS;
-// }
 
 // Class Robot
 
@@ -320,6 +306,10 @@ void Robot::addToKnownLeases(int senderId, const Lease& lease) {
     knownLeases.emplace(senderId, lease); 
 }
 
+void Robot::updateOnePayloadLoc(int payloadId, Position newPos) {
+    payloads.at(payloadId).payload.currPos = newPos; 
+}
+
 // Class ServiceTick
 BT::NodeStatus ServiceTick::tick() {
     auto robotRes = getInput<Robot*>("robot");
@@ -393,10 +383,6 @@ BT::NodeStatus runMove(Move& node) {
     if (moveTask.tick < ACTION_TICKS) {
         robot->tickTask();
         return BT::NodeStatus::RUNNING;
-    }
-
-    if (!robot->isMoveTask()) {
-        return BT::NodeStatus::FAILURE;
     }
     // Find current position in position vector and move to next position
     // If we are returning to base we need to retrace our steps which
@@ -490,8 +476,8 @@ BT::NodeStatus IsIdleTask::tick() {
     return robot->isIdleTask() ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 
-// Class IsOnTopOfMoveablePayload
-BT::NodeStatus IsOnTopOfMoveablePayload::tick() {
+// Class IsReadyToLoad
+BT::NodeStatus IsReadyToLoad::tick() {
     auto robotRes = getInput<Robot*>("robot");
     if (!robotRes) {
         return BT::NodeStatus::FAILURE;
@@ -501,8 +487,15 @@ BT::NodeStatus IsOnTopOfMoveablePayload::tick() {
     if (robot == nullptr) {
         return BT::NodeStatus::FAILURE;
     }
+    if (!robot->isMoveTask()) {
+        return BT::NodeStatus::FAILURE;
+    }
+    const Moving& moveTask = std::get<Moving>(robot->getTask());
     std::set<Payload> payloadsAtMyPos = robot->getPayloadsAtMyPos();
-    if (!payloadsAtMyPos.empty()) {
+    if (!payloadsAtMyPos.empty() && 
+        (payloadsAtMyPos.begin()->currLayer != payloadsAtMyPos.begin()->goalLayer ||
+        payloadsAtMyPos.begin()->currPos != payloadsAtMyPos.begin()->goalPos) &&
+        moveTask.goalPos == robot->getPos()) {
         Payload payload = *payloadsAtMyPos.begin();
         setOutput("payloadId", payload.id);
         return BT::NodeStatus::SUCCESS;
@@ -1057,7 +1050,6 @@ BT::NodeStatus SendLeaseRequests::tick() {
 
 // Class Load
 BT::NodeStatus runLoad(Load& node) {
-    std::cout << "Load!" << std::endl;
     auto robotRes = node.getInput<Robot*>("robot");
     if (!robotRes) {
         return BT::NodeStatus::FAILURE;
@@ -1106,7 +1098,6 @@ BT::NodeStatus Load::onRunning() {
 
 // Class Carry
 BT::NodeStatus runCarry(Carry& node) {
-    std::cout << "Carry!" << std::endl;
     auto robotRes = node.getInput<Robot*>("robot");
     if (!robotRes) {
         return BT::NodeStatus::FAILURE;
@@ -1135,13 +1126,16 @@ BT::NodeStatus runCarry(Carry& node) {
                 std::to_string(robot->getPos().col) + ")");
         return BT::NodeStatus::FAILURE;
     }
-    if (payloadsAtMyPos.begin()->id != carryTask.payloadId) {
-        robot->assignIdleTask();
-        logLine("robot " + std::to_string(robot->getId()) +
-                " carry failed wrong payload expected=" + std::to_string(carryTask.payloadId) +
-                " actual=" + std::to_string(payloadsAtMyPos.begin()->id));
-        return BT::NodeStatus::FAILURE;
-    }
+    // This line is currently commented out. Right now travelling through other payloads
+    // while carrying is acceptable
+
+    // if (payloadsAtMyPos.begin()->id != carryTask.payloadId) {
+    //     robot->assignIdleTask();
+    //     logLine("robot " + std::to_string(robot->getId()) +
+    //             " carry failed wrong payload expected=" + std::to_string(carryTask.payloadId) +
+    //             " actual=" + std::to_string(payloadsAtMyPos.begin()->id));
+    //     return BT::NodeStatus::FAILURE;
+    // }
     Position newPos; 
     const auto& positions = robot->getCurrLease()->positions;
     for (int i = 0; i < positions.size(); i++) {
@@ -1150,6 +1144,7 @@ BT::NodeStatus runCarry(Carry& node) {
         }
     }
     robot->moveTo(newPos);
+    robot->updateOnePayloadLoc(carryTask.payloadId, newPos); 
     robot->tickLampClock(carryTask.payloadId);
     logLine("robot " + std::to_string(robot->getId()) +
             " carry step payload_id=" + std::to_string(carryTask.payloadId) +
@@ -1182,12 +1177,11 @@ BT::NodeStatus SendOnePayloadLocation::tick() {
     if (!robot->isCarryTask()) {
         return BT::NodeStatus::FAILURE; 
     }  
-    auto carryBoolRes = getInput<int>("carry_complete");
-    if (!carryBoolRes) {
-        return BT::NodeStatus::FAILURE;
-    }
-    bool carryBool = carryBoolRes == 1; 
     const Carrying& carryTask = std::get<Carrying>(robot->getTask());
+    const Payload& currPayload = robot->getPayloads().at(carryTask.payloadId).payload; 
+    // TODO: do we also need to check for layer alignment here?
+    // I assume not because we handle that when we choose which payloads to move
+    bool carryBool = (carryTask.goalPos != currPayload.currPos);
     robotnet::RobotMessage msg;
     robot->incMessageId(); 
     msg.set_message_id(robot->getMessageId()); 
