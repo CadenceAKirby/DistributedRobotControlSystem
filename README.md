@@ -33,6 +33,8 @@ Two main designs
   Should I lease ack with all of the leases the acker knows about, or just the ones that conflict? I am going to ack with all leases so that the receiver of the ack has the most information with which to design a reroute. 
 
 
+Original design: robots start with personal area that only they can operate in. I ditched this because then if that robot dies then no progress can be made.
+
 TODO: make sure all lease durations are being decreased each time we adjust the local clock
 TODO: when do we transition from lease pending to an actual move?
 TOOD: need to process lease requests in certain order (if we have two conflicting leases which 

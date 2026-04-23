@@ -12,41 +12,21 @@ robots:
     start:
       row: 1
       col: 1
-    personalBounds:
-      minRow: 0
-      maxRow: 5
-      minCol: 0
-      maxCol: 5
 
   - id: 1
     start:
       row: 1
       col: 10
-    personalBounds:
-      minRow: 0
-      maxRow: 5
-      minCol: 6
-      maxCol: 11
 
   - id: 2
     start:
       row: 10
       col: 1
-    personalBounds:
-      minRow: 6
-      maxRow: 11
-      minCol: 0
-      maxCol: 5
 
   - id: 3
     start:
       row: 10
       col: 10
-    personalBounds:
-      minRow: 6
-      maxRow: 11
-      minCol: 6
-      maxCol: 11
 
 sharedBounds:
   - minRow: 4

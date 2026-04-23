@@ -14,7 +14,7 @@
 #include "logger.h"
 
 static const int MAX_ROBOTS = 8; 
-static const auto SLEEP_TIME = std::chrono::milliseconds(10000);
+static const auto SLEEP_TIME = std::chrono::milliseconds(100);
 
 namespace {
 
@@ -51,7 +51,7 @@ void reconcilePayloadStatesFromRobots(std::vector<PayloadState>& payloadStates,
                 continue;
             }
 
-            const LamportStamp candidateStamp{clockIt->second, robot.getId()};
+            const LamportStamp candidateStamp = clockIt->second;
             if (!found || isLaterLamportStamp(candidateStamp, bestStamp)) {
                 payloadState.payload.currPos = payloadIt->second.payload.currPos;
                 payloadState.payload.currLayer = payloadIt->second.payload.currLayer;

@@ -7,6 +7,117 @@
 #include "messages.pb.h"
 #include "logger.h"
 
+namespace {
+
+int computeManhattanDistance(const Position& lhs, const Position& rhs) {
+    return std::abs(lhs.row - rhs.row) + std::abs(lhs.col - rhs.col);
+}
+
+bool isInBounds(const Position& pos, int mapSize) {
+    return pos.row >= 0 && pos.row < mapSize &&
+           pos.col >= 0 && pos.col < mapSize;
+}
+
+std::vector<Position> reconstructPath(
+    const std::unordered_map<Position, Position>& parent,
+    const Position& start,
+    const Position& end) {
+    std::vector<Position> path;
+    Position cursor = end;
+    path.push_back(cursor);
+
+    while (cursor != start) {
+        cursor = parent.at(cursor);
+        path.push_back(cursor);
+    }
+
+    std::reverse(path.begin(), path.end());
+    return path;
+}
+
+struct PathSearchResult {
+    std::optional<std::vector<Position>> fullPath;
+    std::optional<std::vector<Position>> halfwayPath;
+    int halfwayRemainingDistance = std::numeric_limits<int>::max();
+};
+
+PathSearchResult buildPathTowardGoal(
+    const Position& start,
+    const Position& goal,
+    const std::unordered_set<Position>& availablePositions,
+    int mapSize) {
+    PathSearchResult result;
+    if (!isInBounds(start, mapSize) ||
+        !isInBounds(goal, mapSize) ||
+        availablePositions.find(start) == availablePositions.end()) {
+        return result;
+    }
+
+    std::queue<Position> frontier;
+    std::unordered_map<Position, Position> parent;
+    std::unordered_map<Position, int> distanceFromStart;
+
+    frontier.push(start);
+    distanceFromStart.insert({start, 0});
+
+    const Position deltas[] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+    while (!frontier.empty()) {
+        const Position current = frontier.front();
+        frontier.pop();
+
+        if (current == goal) {
+            result.fullPath = reconstructPath(parent, start, goal);
+            return result;
+        }
+
+        for (const Position& delta : deltas) {
+            const Position next = {current.row + delta.row, current.col + delta.col};
+            if (!isInBounds(next, mapSize) ||
+                availablePositions.find(next) == availablePositions.end() ||
+                distanceFromStart.find(next) != distanceFromStart.end()) {
+                continue;
+            }
+
+            parent.insert({next, current});
+            distanceFromStart.insert(
+                {next, distanceFromStart.at(current) + 1});
+            frontier.push(next);
+        }
+    }
+
+    const int initialDistance = computeManhattanDistance(start, goal);
+    std::optional<Position> bestHalfwayEndpoint;
+    int bestHalfwayDistance = std::numeric_limits<int>::max();
+    int bestHalfwayPathLength = std::numeric_limits<int>::max();
+
+    for (const auto& [pos, pathLength] : distanceFromStart) {
+        const int remainingDistance = computeManhattanDistance(pos, goal);
+        if (remainingDistance * 2 > initialDistance) {
+            continue;
+        }
+
+        if (!bestHalfwayEndpoint.has_value() ||
+            remainingDistance < bestHalfwayDistance ||
+            (remainingDistance == bestHalfwayDistance &&
+             pathLength < bestHalfwayPathLength)) {
+            bestHalfwayEndpoint = pos;
+            bestHalfwayDistance = remainingDistance;
+            bestHalfwayPathLength = pathLength;
+        }
+    }
+
+    if (bestHalfwayEndpoint.has_value()) {
+        result.halfwayPath =
+            reconstructPath(parent, start, bestHalfwayEndpoint.value());
+        result.halfwayRemainingDistance = bestHalfwayDistance;
+    }
+
+    return result;
+}
+
+}  // namespace
+
 void processMessages(Robot* robot) {
     while (!(robot->inboxEmpty())) {
         robotnet::RobotMessage msg = robot->getNextInboxMsg();
@@ -168,14 +279,15 @@ Robot::Robot(int id, int numRobots, int mapSize, Position pos, const sf::Color& 
     std::uniform_real_distribution<double> dist(0.995, 1.005);
     clockRate = dist(gen);
     for (auto& [payloadId, payload] : payloads) {
-        payloadId2LampClock.insert({payloadId, 0});
+        payloadId2LampClock.insert({payloadId, {0, -1}});
     }
 }
 
 bool Robot::missionAccomplished() {
     for (const auto& [id, payloadState] : payloads) {
         if (payloadState.payload.currPos != payloadState.payload.goalPos || 
-            payloadState.payload.currLayer != payloadState.payload.goalLayer) {
+            payloadState.payload.currLayer != payloadState.payload.goalLayer ||
+            pos != basePos) {
                 return false;
         }
     }
@@ -183,13 +295,10 @@ bool Robot::missionAccomplished() {
     return true; 
 }
 
-void Robot::tickLampClock(int payloadId) {
-    payloadId2LampClock.at(payloadId)++;
-}
 
 bool Robot::updatePayload(const robotnet::PayloadLocation& msg, int senderId) {
     
-    LamportStamp curr = {payloadId2LampClock.at(msg.payload_id()), id};
+    LamportStamp curr = payloadId2LampClock.at(msg.payload_id());
     LamportStamp incoming = {msg.lamp_clock(), senderId};
     // LamportStamp overloads > to break ties when clocks are same value
     if (curr < incoming) {
@@ -197,6 +306,7 @@ bool Robot::updatePayload(const robotnet::PayloadLocation& msg, int senderId) {
             const robotnet::Position& pos = msg.pos();
             payloads.at(msg.payload_id()).payload.currPos = {pos.row(), pos.col()}; 
             payloads.at(msg.payload_id()).payload.currLayer = msg.layer();  
+            payloadId2LampClock[msg.payload_id()] = incoming; 
             return true; 
         } else {
             return false;
@@ -314,6 +424,8 @@ void Robot::updateOnePayloadLoc(int payloadId, Position newPos) {
     if (newPos == payload.goalPos) {
         payload.currLayer = payload.goalLayer;
     }
+    payloadId2LampClock[payloadId].clock++; 
+    payloadId2LampClock[payloadId].senderId = id; 
 }
 
 // Class ServiceTick
@@ -361,9 +473,9 @@ BT::NodeStatus ServiceTick::tick() {
 
 const std::set<Payload> Robot::getPayloadsAtMyPos() const {
     std::set<Payload> payloads; 
-    for (const auto& [pos, sensorData] : sensorInput) {
+    for (const auto& [position, sensorData] : sensorInput) {
         for (const Payload& payload : sensorData.payloads) {
-            if (payload.currPos == pos) {
+            if (position == pos) {
                 payloads.insert(payload); 
             }
         }
@@ -646,12 +758,7 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
             availablePositions.end()) {
             continue; 
         }
-        // c.) Its ending location is an available position
-        if (availablePositions.find(payloadState.payload.goalPos) ==
-            availablePositions.end()) {
-            continue; 
-            }
-        // d.) Its preceding layer is already in place
+        // c.) Its preceding layer is already in place
         if (payloadState.payload.goalLayer > 1) {
             bool precedingLayerInPlace = false;
             const int requiredLayer = payloadState.payload.goalLayer - 1;
@@ -684,98 +791,92 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
     // to go to that payload and then deliver that payload, only using available squares.
     // If such a route is impossible then discard that candidate. After these searches 
     // there should be one or none payloadCandidates
-    auto isInBounds = [&](const Position& pos) {
-        return pos.row >= 0 && pos.row < robot->getMapSize() &&
-               pos.col >= 0 && pos.col < robot->getMapSize();
+    struct LeasePathCandidate {
+        int payloadId;
+        std::vector<Position> pathToPayload;
+        std::vector<Position> deliveryPath;
+        int totalDistance;
+        int remainingDistance;
     };
 
-    auto getShortestPath = [&](const Position& start, const Position& goal)
-        -> std::optional<std::vector<Position>> {
-        if (!isInBounds(start) || !isInBounds(goal)) {
-            return std::nullopt;
-        }
-        if (availablePositions.find(start) == availablePositions.end() ||
-            availablePositions.find(goal) == availablePositions.end()) {
-            return std::nullopt;
-        }
-
-        std::queue<Position> frontier;
-        std::unordered_map<Position, Position> parent;
-        std::unordered_set<Position> visited;
-
-        frontier.push(start);
-        visited.insert(start);
-
-        const Position deltas[] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-
-        while (!frontier.empty()) {
-            Position current = frontier.front();
-            frontier.pop();
-
-            if (current == goal) {
-                std::vector<Position> path;
-                Position cursor = goal;
-                path.push_back(cursor);
-                while (cursor != start) {
-                    cursor = parent.at(cursor);
-                    path.push_back(cursor);
-                }
-                std::reverse(path.begin(), path.end());
-                return path;
-            }
-
-            for (const Position& delta : deltas) {
-                Position next = {current.row + delta.row, current.col + delta.col};
-                if (!isInBounds(next) ||
-                    availablePositions.find(next) == availablePositions.end() ||
-                    visited.find(next) != visited.end()) {
-                    continue;
-                }
-
-                visited.insert(next);
-                parent.insert({next, current});
-                frontier.push(next);
-            }
-        }
-
-        return std::nullopt;
-    };
-
-    std::optional<int> bestPayloadId;
-    std::optional<std::vector<Position>> bestPathToPayload;
-    std::optional<std::vector<Position>> bestPathToGoal; 
-    std::optional<std::vector<Position>> pathToPayload;
-    std::optional<std::vector<Position>> pathToGoal; 
-    int bestTotalDistance = std::numeric_limits<int>::max();
+    std::optional<LeasePathCandidate> bestFullCandidate;
+    std::optional<LeasePathCandidate> bestHalfwayCandidate;
     for (const auto& [payloadId, payload] : payloadCandidates) {
-        pathToPayload = getShortestPath(robot->getPos(), payload.currPos);
-        if (!pathToPayload.has_value()) {
+        const PathSearchResult pathToPayloadResult =
+            buildPathTowardGoal(
+                robot->getPos(),
+                payload.currPos,
+                availablePositions,
+                robot->getMapSize());
+        if (!pathToPayloadResult.fullPath.has_value()) {
             continue;
         }
 
-        pathToGoal = getShortestPath(payload.currPos, payload.goalPos);
-        if (!pathToGoal.has_value()) {
+        const PathSearchResult deliveryPathResult =
+            buildPathTowardGoal(
+                payload.currPos,
+                payload.goalPos,
+                availablePositions,
+                robot->getMapSize());
+
+        if (deliveryPathResult.fullPath.has_value()) {
+            const int totalDistance = static_cast<int>(
+                pathToPayloadResult.fullPath->size() +
+                deliveryPathResult.fullPath->size());
+            if (!bestFullCandidate.has_value() ||
+                totalDistance < bestFullCandidate->totalDistance ||
+                (totalDistance == bestFullCandidate->totalDistance &&
+                 payloadId < bestFullCandidate->payloadId)) {
+                bestFullCandidate = LeasePathCandidate{
+                    payloadId,
+                    *pathToPayloadResult.fullPath,
+                    *deliveryPathResult.fullPath,
+                    totalDistance,
+                    0
+                };
+            }
             continue;
         }
 
-        const int totalDistance =
-            static_cast<int>(pathToPayload->size() + pathToGoal->size());
-        if (!bestPayloadId.has_value() ||
-            totalDistance < bestTotalDistance ||
-            (totalDistance == bestTotalDistance && payloadId < *bestPayloadId)) {
-            bestPayloadId = payloadId;
-            bestTotalDistance = totalDistance;
-            bestPathToGoal = std::move(pathToGoal); 
-            bestPathToPayload = std::move(pathToPayload);  
+        if (!deliveryPathResult.halfwayPath.has_value()) {
+            continue;
+        }
+
+        const int totalDistance = static_cast<int>(
+            pathToPayloadResult.fullPath->size() +
+            deliveryPathResult.halfwayPath->size());
+        if (!bestHalfwayCandidate.has_value() ||
+            deliveryPathResult.halfwayRemainingDistance <
+                bestHalfwayCandidate->remainingDistance ||
+            (deliveryPathResult.halfwayRemainingDistance ==
+                 bestHalfwayCandidate->remainingDistance &&
+             totalDistance < bestHalfwayCandidate->totalDistance) ||
+            (deliveryPathResult.halfwayRemainingDistance ==
+                 bestHalfwayCandidate->remainingDistance &&
+             totalDistance == bestHalfwayCandidate->totalDistance &&
+             payloadId < bestHalfwayCandidate->payloadId)) {
+            bestHalfwayCandidate = LeasePathCandidate{
+                payloadId,
+                *pathToPayloadResult.fullPath,
+                *deliveryPathResult.halfwayPath,
+                totalDistance,
+                deliveryPathResult.halfwayRemainingDistance
+            };
         }
     }
 
-    if (bestPayloadId.has_value()) {
-        const Payload bestPayload = payloadCandidates.at(*bestPayloadId);
-        std::vector<Position> path = *bestPathToPayload;
-        path.insert(path.end(), bestPathToGoal->begin() + 1, bestPathToGoal->end()); 
+    const std::optional<LeasePathCandidate>& selectedCandidate =
+        bestFullCandidate.has_value() ? bestFullCandidate : bestHalfwayCandidate;
+
+    if (selectedCandidate.has_value()) {
+        const Payload bestPayload = payloadCandidates.at(selectedCandidate->payloadId);
+        std::vector<Position> path = selectedCandidate->pathToPayload;
+        path.insert(
+            path.end(),
+            selectedCandidate->deliveryPath.begin() + 1,
+            selectedCandidate->deliveryPath.end());
         payloadCandidates.clear();
-        payloadCandidates.insert({*bestPayloadId, bestPayload});
+        payloadCandidates.insert({selectedCandidate->payloadId, bestPayload});
         robot->incLeaseId(); 
         double leaseTime = calculateLeaseTime(path);
         Lease lease = {
@@ -787,12 +888,14 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
         std::unordered_set<int> acks;
         // Vote for self
         acks.insert(robot->getId());
-        LeaseAttempt leaseAttempt = {lease, acks, bestPayloadId.value()};
+        LeaseAttempt leaseAttempt = {lease, acks, selectedCandidate->payloadId};
         robot->setLeaseAttempt(leaseAttempt); 
         logLine("robot " + std::to_string(robot->getId()) +
                 " selected lease"
-                + " payload_id=" + std::to_string(bestPayloadId.value()) +
+                + " payload_id=" + std::to_string(selectedCandidate->payloadId) +
                 " lease_id=" + std::to_string(robot->getLeaseId()) +
+                " drop=(" + std::to_string(path.back().row) +
+                "," + std::to_string(path.back().col) + ")" +
                 " cells=" + std::to_string(path.size()));
         return BT::NodeStatus::SUCCESS;
     } else {
@@ -919,10 +1022,17 @@ BT::NodeStatus AssignCarryTask::tick() {
         return BT::NodeStatus::FAILURE;
     }
     const Loading& loadTask = std::get<Loading>(robot->getTask());
+    Lease* currLease = robot->getCurrLease();
+    if (currLease == nullptr || currLease->positions.empty()) {
+        return BT::NodeStatus::FAILURE;
+    }
+
+    const Payload& payload = robot->getPayloads().at(loadTask.payloadId).payload;
+    const Position dropPos = currLease->positions.back();
     robot->assignCarryTask(
         loadTask.payloadId,
-        robot->getPayloads().at(loadTask.payloadId).payload.goalPos,
-        robot->getPayloads().at(loadTask.payloadId).payload.goalLayer
+        dropPos,
+        dropPos == payload.goalPos ? payload.goalLayer : payload.currLayer
     );
 
     return BT::NodeStatus::FAILURE;
@@ -1170,7 +1280,6 @@ BT::NodeStatus runCarry(Carry& node) {
     }
     robot->moveTo(newPos);
     robot->updateOnePayloadLoc(carryTask.payloadId, newPos); 
-    robot->tickLampClock(carryTask.payloadId);
     logLine("robot " + std::to_string(robot->getId()) +
             " carry step payload_id=" + std::to_string(carryTask.payloadId) +
             " to=(" + std::to_string(newPos.row) +
@@ -1220,7 +1329,7 @@ BT::NodeStatus SendOnePayloadLocation::tick() {
     pos->set_col(payload.currPos.col);
     payloadLocation->set_layer(payload.currLayer);
     payloadLocation->set_lamp_clock(
-        robot->getPayloadId2LampClock().at(carryTask.payloadId));
+        robot->getPayloadId2LampClock().at(carryTask.payloadId).clock);
     payloadLocation->set_carrying(carryBool); 
     robot->addToOutbox(msg); 
     

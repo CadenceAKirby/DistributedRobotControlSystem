@@ -14,10 +14,9 @@ class Robot {
     Position pos; 
     const Position basePos;
     std::unordered_map<int, PayloadState> payloads;
-    std::unordered_map<int, int> payloadId2LampClock; 
+    std::unordered_map<int, LamportStamp> payloadId2LampClock; 
     int fuel; 
     Task currTask;
-    std::set<Payload> payloadsAtMyPos; // payloads that exist at this robot's current pos
     std::unordered_map<Position, SensorData> sensorInput; 
     std::vector<robotnet::RobotMessage> inbox; 
     std::vector<robotnet::RobotMessage> outbox; 
@@ -48,7 +47,7 @@ public:
     const std::unordered_map<int, PayloadState>& getPayloads() const {return payloads;}
     void updateOnePayloadLoc(int payloadId, Position newPos); 
     const std::set<Payload> getPayloadsAtMyPos() const;
-    const std::unordered_map<int, int>& getPayloadId2LampClock() const 
+    const std::unordered_map<int, LamportStamp>& getPayloadId2LampClock() const 
         {return payloadId2LampClock;}
     void setSensorInput(std::vector<SensorData> input);
     void addToOutbox(robotnet::RobotMessage msg) {
@@ -88,7 +87,6 @@ public:
     double getLocalClock() const {return localClock;}
     double getClockRate() const {return clockRate;}
     void tickLocalClock() {localClock += clockRate;}
-    void tickLampClock(int payloadId); 
     // Returns true if payload is successfully updated
     // Returns false if payload id cannot be found
     bool updatePayload(const robotnet::PayloadLocation& msg, int senderId); 
