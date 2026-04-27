@@ -39,9 +39,7 @@ Original design: robots greedily take leases that minimize total trip distance. 
 
 Design decision: terminate lease message or just try to acquire a new lease and let other robots deduce that the previous lease has been terminated. Will implement first option due to lease staging so robots can clear leases right away. 
 
-TODO: make sure all lease durations are being decreased each time we adjust the local clock
-TODO: when do we transition from lease pending to an actual move?
 TODO: need to process lease requests in certain order (if we have two conflicting leases which 
 one should get the affirmative ack?)
-TODO: If we get right up to a payload destination and there is already a payload there we need to do a premature drop
 TODO: replace runtime errors with more lively behavior
+TODO: When we acquire lease make sure we actually have enough time to do our mission. 

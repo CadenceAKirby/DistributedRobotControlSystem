@@ -189,6 +189,15 @@ void processMessages(Robot* robot) {
             }
             case robotnet::RobotMessage::kLeaseReq: {
                 
+                // Case 1: We get a super late lease req after we already acked that lease and 
+                // it expired or was terminated
+                // => We have to reack because maybe the original robot never got the ack
+
+                // Case 2: We get a duplicate lease req for a lease we currently have in known leases
+                // => Still have to reack 
+
+                // Both of these cases should be handled albeit with some recomputation 
+
                 auto it = robot->getKnownLeases().find(msg.sender_id());
                 if (it != robot->getKnownLeases().end()) {
                     // Ignore if lease request is outdated
@@ -477,6 +486,15 @@ void Robot::tickMovePosIdx(int dir) {
     }
     Moving& moveTask = std::get<Moving>(getTask());
     moveTask.posIdx += dir; 
+}
+
+int Robot::getMostRecentLeaseId(int robotId) {
+    auto it = mostRecentLeaseIds.find(robotId);
+    if (it == mostRecentLeaseIds.end()) {
+        return -1;
+    } else {
+        return it->second; 
+    }
 }
 
 // Class ServiceTick
