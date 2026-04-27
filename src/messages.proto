@@ -12,8 +12,7 @@ message RobotMessage {
         PayloadLocations payload_locations = 6;
         LeaseRequest lease_req = 7;
         LeaseAck lease_ack = 8;
-        TerminateLease term_lease = 9;
-        TerminateLeaseAck term_lease_ack = 10; 
+        LeaseTermination lease_term = 9;
     }
 }
 
@@ -42,14 +41,8 @@ message LeaseAck {
     repeated LeaseInfo known_leases = 3; 
 }
 
-message TerminateLease {
-    int32 lease_sender_id = 1;
-    int32 lease_message_id = 2;
-}
-
-message TerminateLeaseAck {
-    int32 ack_message_sender_id = 1;
-    int32 ack_message_id = 2;
+message LeaseTermination {
+    int32 lease_id = 1; 
 }
 
 message PayloadLocation {

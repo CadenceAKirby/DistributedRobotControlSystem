@@ -35,7 +35,13 @@ Two main designs
 
 Original design: robots start with personal area that only they can operate in. I ditched this because then if that robot dies then no progress can be made.
 
+Original design: robots greedily take leases that minimize total trip distance. Problem, this leads to lots of blocking. Solution: robots can be content with moving payload at least halfway. Future improvement: consider leases that explicitly minimize blocking. 
+
+Design decision: terminate lease message or just try to acquire a new lease and let other robots deduce that the previous lease has been terminated. Will implement first option due to lease staging so robots can clear leases right away. 
+
 TODO: make sure all lease durations are being decreased each time we adjust the local clock
 TODO: when do we transition from lease pending to an actual move?
-TOOD: need to process lease requests in certain order (if we have two conflicting leases which 
+TODO: need to process lease requests in certain order (if we have two conflicting leases which 
 one should get the affirmative ack?)
+TODO: If we get right up to a payload destination and there is already a payload there we need to do a premature drop
+TODO: replace runtime errors with more lively behavior

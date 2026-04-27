@@ -14,6 +14,7 @@ struct Moving {
     int tick; 
     Position goalPos;
     bool returningToBase; 
+    int posIdx; // index of position we are currently in in the lease
 };
 struct Fueling {};
 struct Loading {
@@ -25,6 +26,7 @@ struct Carrying {
     int payloadId;
     Position goalPos;
     int goalLayer;
+    int posIdx; // index of position we are currently in in the lease
 }; 
 
 struct LeaseStaging {

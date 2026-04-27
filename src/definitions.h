@@ -3,6 +3,7 @@
 #include <string>
 #include <SFML/Graphics.hpp>
 #include <unordered_set>
+#include "messages.pb.h"
 
 static const double ROBOT_FAILURE_MARGIN_TICKS = 10.0;
 static const double NETWORK_MARGIN_TICKS = 5.0;
@@ -119,6 +120,11 @@ struct SensorData {
     const std::vector<Payload> payloads;
     const int robotId; 
 }; 
+
+struct ResendMessage {
+    robotnet::RobotMessage msg;
+    int resendCount; 
+};
 
 float computePythDist(Position p1, Position p2);
 std::string toString(const Lease& lease);

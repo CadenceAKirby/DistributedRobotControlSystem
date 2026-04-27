@@ -54,6 +54,9 @@ extern LeaseInfoDefaultTypeInternal _LeaseInfo_default_instance_;
 class LeaseRequest;
 struct LeaseRequestDefaultTypeInternal;
 extern LeaseRequestDefaultTypeInternal _LeaseRequest_default_instance_;
+class LeaseTermination;
+struct LeaseTerminationDefaultTypeInternal;
+extern LeaseTerminationDefaultTypeInternal _LeaseTermination_default_instance_;
 class PayloadLocation;
 struct PayloadLocationDefaultTypeInternal;
 extern PayloadLocationDefaultTypeInternal _PayloadLocation_default_instance_;
@@ -66,23 +69,16 @@ extern PositionDefaultTypeInternal _Position_default_instance_;
 class RobotMessage;
 struct RobotMessageDefaultTypeInternal;
 extern RobotMessageDefaultTypeInternal _RobotMessage_default_instance_;
-class TerminateLease;
-struct TerminateLeaseDefaultTypeInternal;
-extern TerminateLeaseDefaultTypeInternal _TerminateLease_default_instance_;
-class TerminateLeaseAck;
-struct TerminateLeaseAckDefaultTypeInternal;
-extern TerminateLeaseAckDefaultTypeInternal _TerminateLeaseAck_default_instance_;
 }  // namespace robotnet
 PROTOBUF_NAMESPACE_OPEN
 template<> ::robotnet::LeaseAck* Arena::CreateMaybeMessage<::robotnet::LeaseAck>(Arena*);
 template<> ::robotnet::LeaseInfo* Arena::CreateMaybeMessage<::robotnet::LeaseInfo>(Arena*);
 template<> ::robotnet::LeaseRequest* Arena::CreateMaybeMessage<::robotnet::LeaseRequest>(Arena*);
+template<> ::robotnet::LeaseTermination* Arena::CreateMaybeMessage<::robotnet::LeaseTermination>(Arena*);
 template<> ::robotnet::PayloadLocation* Arena::CreateMaybeMessage<::robotnet::PayloadLocation>(Arena*);
 template<> ::robotnet::PayloadLocations* Arena::CreateMaybeMessage<::robotnet::PayloadLocations>(Arena*);
 template<> ::robotnet::Position* Arena::CreateMaybeMessage<::robotnet::Position>(Arena*);
 template<> ::robotnet::RobotMessage* Arena::CreateMaybeMessage<::robotnet::RobotMessage>(Arena*);
-template<> ::robotnet::TerminateLease* Arena::CreateMaybeMessage<::robotnet::TerminateLease>(Arena*);
-template<> ::robotnet::TerminateLeaseAck* Arena::CreateMaybeMessage<::robotnet::TerminateLeaseAck>(Arena*);
 PROTOBUF_NAMESPACE_CLOSE
 namespace robotnet {
 
@@ -136,8 +132,7 @@ class RobotMessage final :
     kPayloadLocations = 6,
     kLeaseReq = 7,
     kLeaseAck = 8,
-    kTermLease = 9,
-    kTermLeaseAck = 10,
+    kLeaseTerm = 9,
     BODY_NOT_SET = 0,
   };
 
@@ -227,8 +222,7 @@ class RobotMessage final :
     kPayloadLocationsFieldNumber = 6,
     kLeaseReqFieldNumber = 7,
     kLeaseAckFieldNumber = 8,
-    kTermLeaseFieldNumber = 9,
-    kTermLeaseAckFieldNumber = 10,
+    kLeaseTermFieldNumber = 9,
   };
   // int32 sender_id = 1;
   void clear_sender_id();
@@ -338,41 +332,23 @@ class RobotMessage final :
       ::robotnet::LeaseAck* lease_ack);
   ::robotnet::LeaseAck* unsafe_arena_release_lease_ack();
 
-  // .robotnet.TerminateLease term_lease = 9;
-  bool has_term_lease() const;
+  // .robotnet.LeaseTermination lease_term = 9;
+  bool has_lease_term() const;
   private:
-  bool _internal_has_term_lease() const;
+  bool _internal_has_lease_term() const;
   public:
-  void clear_term_lease();
-  const ::robotnet::TerminateLease& term_lease() const;
-  PROTOBUF_NODISCARD ::robotnet::TerminateLease* release_term_lease();
-  ::robotnet::TerminateLease* mutable_term_lease();
-  void set_allocated_term_lease(::robotnet::TerminateLease* term_lease);
+  void clear_lease_term();
+  const ::robotnet::LeaseTermination& lease_term() const;
+  PROTOBUF_NODISCARD ::robotnet::LeaseTermination* release_lease_term();
+  ::robotnet::LeaseTermination* mutable_lease_term();
+  void set_allocated_lease_term(::robotnet::LeaseTermination* lease_term);
   private:
-  const ::robotnet::TerminateLease& _internal_term_lease() const;
-  ::robotnet::TerminateLease* _internal_mutable_term_lease();
+  const ::robotnet::LeaseTermination& _internal_lease_term() const;
+  ::robotnet::LeaseTermination* _internal_mutable_lease_term();
   public:
-  void unsafe_arena_set_allocated_term_lease(
-      ::robotnet::TerminateLease* term_lease);
-  ::robotnet::TerminateLease* unsafe_arena_release_term_lease();
-
-  // .robotnet.TerminateLeaseAck term_lease_ack = 10;
-  bool has_term_lease_ack() const;
-  private:
-  bool _internal_has_term_lease_ack() const;
-  public:
-  void clear_term_lease_ack();
-  const ::robotnet::TerminateLeaseAck& term_lease_ack() const;
-  PROTOBUF_NODISCARD ::robotnet::TerminateLeaseAck* release_term_lease_ack();
-  ::robotnet::TerminateLeaseAck* mutable_term_lease_ack();
-  void set_allocated_term_lease_ack(::robotnet::TerminateLeaseAck* term_lease_ack);
-  private:
-  const ::robotnet::TerminateLeaseAck& _internal_term_lease_ack() const;
-  ::robotnet::TerminateLeaseAck* _internal_mutable_term_lease_ack();
-  public:
-  void unsafe_arena_set_allocated_term_lease_ack(
-      ::robotnet::TerminateLeaseAck* term_lease_ack);
-  ::robotnet::TerminateLeaseAck* unsafe_arena_release_term_lease_ack();
+  void unsafe_arena_set_allocated_lease_term(
+      ::robotnet::LeaseTermination* lease_term);
+  ::robotnet::LeaseTermination* unsafe_arena_release_lease_term();
 
   void clear_body();
   BodyCase body_case() const;
@@ -383,8 +359,7 @@ class RobotMessage final :
   void set_has_payload_locations();
   void set_has_lease_req();
   void set_has_lease_ack();
-  void set_has_term_lease();
-  void set_has_term_lease_ack();
+  void set_has_lease_term();
 
   inline bool has_body() const;
   inline void clear_has_body();
@@ -404,8 +379,7 @@ class RobotMessage final :
       ::robotnet::PayloadLocations* payload_locations_;
       ::robotnet::LeaseRequest* lease_req_;
       ::robotnet::LeaseAck* lease_ack_;
-      ::robotnet::TerminateLease* term_lease_;
-      ::robotnet::TerminateLeaseAck* term_lease_ack_;
+      ::robotnet::LeaseTermination* lease_term_;
     } body_;
     mutable ::PROTOBUF_NAMESPACE_ID::internal::CachedSize _cached_size_;
     uint32_t _oneof_case_[1];
@@ -1123,24 +1097,24 @@ class LeaseAck final :
 };
 // -------------------------------------------------------------------
 
-class TerminateLease final :
-    public ::PROTOBUF_NAMESPACE_ID::Message /* @@protoc_insertion_point(class_definition:robotnet.TerminateLease) */ {
+class LeaseTermination final :
+    public ::PROTOBUF_NAMESPACE_ID::Message /* @@protoc_insertion_point(class_definition:robotnet.LeaseTermination) */ {
  public:
-  inline TerminateLease() : TerminateLease(nullptr) {}
-  ~TerminateLease() override;
-  explicit PROTOBUF_CONSTEXPR TerminateLease(::PROTOBUF_NAMESPACE_ID::internal::ConstantInitialized);
+  inline LeaseTermination() : LeaseTermination(nullptr) {}
+  ~LeaseTermination() override;
+  explicit PROTOBUF_CONSTEXPR LeaseTermination(::PROTOBUF_NAMESPACE_ID::internal::ConstantInitialized);
 
-  TerminateLease(const TerminateLease& from);
-  TerminateLease(TerminateLease&& from) noexcept
-    : TerminateLease() {
+  LeaseTermination(const LeaseTermination& from);
+  LeaseTermination(LeaseTermination&& from) noexcept
+    : LeaseTermination() {
     *this = ::std::move(from);
   }
 
-  inline TerminateLease& operator=(const TerminateLease& from) {
+  inline LeaseTermination& operator=(const LeaseTermination& from) {
     CopyFrom(from);
     return *this;
   }
-  inline TerminateLease& operator=(TerminateLease&& from) noexcept {
+  inline LeaseTermination& operator=(LeaseTermination&& from) noexcept {
     if (this == &from) return *this;
     if (GetOwningArena() == from.GetOwningArena()
   #ifdef PROTOBUF_FORCE_COPY_IN_MOVE
@@ -1163,20 +1137,20 @@ class TerminateLease final :
   static const ::PROTOBUF_NAMESPACE_ID::Reflection* GetReflection() {
     return default_instance().GetMetadata().reflection;
   }
-  static const TerminateLease& default_instance() {
+  static const LeaseTermination& default_instance() {
     return *internal_default_instance();
   }
-  static inline const TerminateLease* internal_default_instance() {
-    return reinterpret_cast<const TerminateLease*>(
-               &_TerminateLease_default_instance_);
+  static inline const LeaseTermination* internal_default_instance() {
+    return reinterpret_cast<const LeaseTermination*>(
+               &_LeaseTermination_default_instance_);
   }
   static constexpr int kIndexInFileMessages =
     5;
 
-  friend void swap(TerminateLease& a, TerminateLease& b) {
+  friend void swap(LeaseTermination& a, LeaseTermination& b) {
     a.Swap(&b);
   }
-  inline void Swap(TerminateLease* other) {
+  inline void Swap(LeaseTermination* other) {
     if (other == this) return;
   #ifdef PROTOBUF_FORCE_COPY_IN_SWAP
     if (GetOwningArena() != nullptr &&
@@ -1189,7 +1163,7 @@ class TerminateLease final :
       ::PROTOBUF_NAMESPACE_ID::internal::GenericSwap(this, other);
     }
   }
-  void UnsafeArenaSwap(TerminateLease* other) {
+  void UnsafeArenaSwap(LeaseTermination* other) {
     if (other == this) return;
     GOOGLE_DCHECK(GetOwningArena() == other->GetOwningArena());
     InternalSwap(other);
@@ -1197,14 +1171,14 @@ class TerminateLease final :
 
   // implements Message ----------------------------------------------
 
-  TerminateLease* New(::PROTOBUF_NAMESPACE_ID::Arena* arena = nullptr) const final {
-    return CreateMaybeMessage<TerminateLease>(arena);
+  LeaseTermination* New(::PROTOBUF_NAMESPACE_ID::Arena* arena = nullptr) const final {
+    return CreateMaybeMessage<LeaseTermination>(arena);
   }
   using ::PROTOBUF_NAMESPACE_ID::Message::CopyFrom;
-  void CopyFrom(const TerminateLease& from);
+  void CopyFrom(const LeaseTermination& from);
   using ::PROTOBUF_NAMESPACE_ID::Message::MergeFrom;
-  void MergeFrom( const TerminateLease& from) {
-    TerminateLease::MergeImpl(*this, from);
+  void MergeFrom( const LeaseTermination& from) {
+    LeaseTermination::MergeImpl(*this, from);
   }
   private:
   static void MergeImpl(::PROTOBUF_NAMESPACE_ID::Message& to_msg, const ::PROTOBUF_NAMESPACE_ID::Message& from_msg);
@@ -1222,15 +1196,15 @@ class TerminateLease final :
   void SharedCtor(::PROTOBUF_NAMESPACE_ID::Arena* arena, bool is_message_owned);
   void SharedDtor();
   void SetCachedSize(int size) const final;
-  void InternalSwap(TerminateLease* other);
+  void InternalSwap(LeaseTermination* other);
 
   private:
   friend class ::PROTOBUF_NAMESPACE_ID::internal::AnyMetadata;
   static ::PROTOBUF_NAMESPACE_ID::StringPiece FullMessageName() {
-    return "robotnet.TerminateLease";
+    return "robotnet.LeaseTermination";
   }
   protected:
-  explicit TerminateLease(::PROTOBUF_NAMESPACE_ID::Arena* arena,
+  explicit LeaseTermination(::PROTOBUF_NAMESPACE_ID::Arena* arena,
                        bool is_message_owned = false);
   public:
 
@@ -1244,28 +1218,18 @@ class TerminateLease final :
   // accessors -------------------------------------------------------
 
   enum : int {
-    kLeaseSenderIdFieldNumber = 1,
-    kLeaseMessageIdFieldNumber = 2,
+    kLeaseIdFieldNumber = 1,
   };
-  // int32 lease_sender_id = 1;
-  void clear_lease_sender_id();
-  int32_t lease_sender_id() const;
-  void set_lease_sender_id(int32_t value);
+  // int32 lease_id = 1;
+  void clear_lease_id();
+  int32_t lease_id() const;
+  void set_lease_id(int32_t value);
   private:
-  int32_t _internal_lease_sender_id() const;
-  void _internal_set_lease_sender_id(int32_t value);
+  int32_t _internal_lease_id() const;
+  void _internal_set_lease_id(int32_t value);
   public:
 
-  // int32 lease_message_id = 2;
-  void clear_lease_message_id();
-  int32_t lease_message_id() const;
-  void set_lease_message_id(int32_t value);
-  private:
-  int32_t _internal_lease_message_id() const;
-  void _internal_set_lease_message_id(int32_t value);
-  public:
-
-  // @@protoc_insertion_point(class_scope:robotnet.TerminateLease)
+  // @@protoc_insertion_point(class_scope:robotnet.LeaseTermination)
  private:
   class _Internal;
 
@@ -1273,167 +1237,7 @@ class TerminateLease final :
   typedef void InternalArenaConstructable_;
   typedef void DestructorSkippable_;
   struct Impl_ {
-    int32_t lease_sender_id_;
-    int32_t lease_message_id_;
-    mutable ::PROTOBUF_NAMESPACE_ID::internal::CachedSize _cached_size_;
-  };
-  union { Impl_ _impl_; };
-  friend struct ::TableStruct_messages_2eproto;
-};
-// -------------------------------------------------------------------
-
-class TerminateLeaseAck final :
-    public ::PROTOBUF_NAMESPACE_ID::Message /* @@protoc_insertion_point(class_definition:robotnet.TerminateLeaseAck) */ {
- public:
-  inline TerminateLeaseAck() : TerminateLeaseAck(nullptr) {}
-  ~TerminateLeaseAck() override;
-  explicit PROTOBUF_CONSTEXPR TerminateLeaseAck(::PROTOBUF_NAMESPACE_ID::internal::ConstantInitialized);
-
-  TerminateLeaseAck(const TerminateLeaseAck& from);
-  TerminateLeaseAck(TerminateLeaseAck&& from) noexcept
-    : TerminateLeaseAck() {
-    *this = ::std::move(from);
-  }
-
-  inline TerminateLeaseAck& operator=(const TerminateLeaseAck& from) {
-    CopyFrom(from);
-    return *this;
-  }
-  inline TerminateLeaseAck& operator=(TerminateLeaseAck&& from) noexcept {
-    if (this == &from) return *this;
-    if (GetOwningArena() == from.GetOwningArena()
-  #ifdef PROTOBUF_FORCE_COPY_IN_MOVE
-        && GetOwningArena() != nullptr
-  #endif  // !PROTOBUF_FORCE_COPY_IN_MOVE
-    ) {
-      InternalSwap(&from);
-    } else {
-      CopyFrom(from);
-    }
-    return *this;
-  }
-
-  static const ::PROTOBUF_NAMESPACE_ID::Descriptor* descriptor() {
-    return GetDescriptor();
-  }
-  static const ::PROTOBUF_NAMESPACE_ID::Descriptor* GetDescriptor() {
-    return default_instance().GetMetadata().descriptor;
-  }
-  static const ::PROTOBUF_NAMESPACE_ID::Reflection* GetReflection() {
-    return default_instance().GetMetadata().reflection;
-  }
-  static const TerminateLeaseAck& default_instance() {
-    return *internal_default_instance();
-  }
-  static inline const TerminateLeaseAck* internal_default_instance() {
-    return reinterpret_cast<const TerminateLeaseAck*>(
-               &_TerminateLeaseAck_default_instance_);
-  }
-  static constexpr int kIndexInFileMessages =
-    6;
-
-  friend void swap(TerminateLeaseAck& a, TerminateLeaseAck& b) {
-    a.Swap(&b);
-  }
-  inline void Swap(TerminateLeaseAck* other) {
-    if (other == this) return;
-  #ifdef PROTOBUF_FORCE_COPY_IN_SWAP
-    if (GetOwningArena() != nullptr &&
-        GetOwningArena() == other->GetOwningArena()) {
-   #else  // PROTOBUF_FORCE_COPY_IN_SWAP
-    if (GetOwningArena() == other->GetOwningArena()) {
-  #endif  // !PROTOBUF_FORCE_COPY_IN_SWAP
-      InternalSwap(other);
-    } else {
-      ::PROTOBUF_NAMESPACE_ID::internal::GenericSwap(this, other);
-    }
-  }
-  void UnsafeArenaSwap(TerminateLeaseAck* other) {
-    if (other == this) return;
-    GOOGLE_DCHECK(GetOwningArena() == other->GetOwningArena());
-    InternalSwap(other);
-  }
-
-  // implements Message ----------------------------------------------
-
-  TerminateLeaseAck* New(::PROTOBUF_NAMESPACE_ID::Arena* arena = nullptr) const final {
-    return CreateMaybeMessage<TerminateLeaseAck>(arena);
-  }
-  using ::PROTOBUF_NAMESPACE_ID::Message::CopyFrom;
-  void CopyFrom(const TerminateLeaseAck& from);
-  using ::PROTOBUF_NAMESPACE_ID::Message::MergeFrom;
-  void MergeFrom( const TerminateLeaseAck& from) {
-    TerminateLeaseAck::MergeImpl(*this, from);
-  }
-  private:
-  static void MergeImpl(::PROTOBUF_NAMESPACE_ID::Message& to_msg, const ::PROTOBUF_NAMESPACE_ID::Message& from_msg);
-  public:
-  PROTOBUF_ATTRIBUTE_REINITIALIZES void Clear() final;
-  bool IsInitialized() const final;
-
-  size_t ByteSizeLong() const final;
-  const char* _InternalParse(const char* ptr, ::PROTOBUF_NAMESPACE_ID::internal::ParseContext* ctx) final;
-  uint8_t* _InternalSerialize(
-      uint8_t* target, ::PROTOBUF_NAMESPACE_ID::io::EpsCopyOutputStream* stream) const final;
-  int GetCachedSize() const final { return _impl_._cached_size_.Get(); }
-
-  private:
-  void SharedCtor(::PROTOBUF_NAMESPACE_ID::Arena* arena, bool is_message_owned);
-  void SharedDtor();
-  void SetCachedSize(int size) const final;
-  void InternalSwap(TerminateLeaseAck* other);
-
-  private:
-  friend class ::PROTOBUF_NAMESPACE_ID::internal::AnyMetadata;
-  static ::PROTOBUF_NAMESPACE_ID::StringPiece FullMessageName() {
-    return "robotnet.TerminateLeaseAck";
-  }
-  protected:
-  explicit TerminateLeaseAck(::PROTOBUF_NAMESPACE_ID::Arena* arena,
-                       bool is_message_owned = false);
-  public:
-
-  static const ClassData _class_data_;
-  const ::PROTOBUF_NAMESPACE_ID::Message::ClassData*GetClassData() const final;
-
-  ::PROTOBUF_NAMESPACE_ID::Metadata GetMetadata() const final;
-
-  // nested types ----------------------------------------------------
-
-  // accessors -------------------------------------------------------
-
-  enum : int {
-    kAckMessageSenderIdFieldNumber = 1,
-    kAckMessageIdFieldNumber = 2,
-  };
-  // int32 ack_message_sender_id = 1;
-  void clear_ack_message_sender_id();
-  int32_t ack_message_sender_id() const;
-  void set_ack_message_sender_id(int32_t value);
-  private:
-  int32_t _internal_ack_message_sender_id() const;
-  void _internal_set_ack_message_sender_id(int32_t value);
-  public:
-
-  // int32 ack_message_id = 2;
-  void clear_ack_message_id();
-  int32_t ack_message_id() const;
-  void set_ack_message_id(int32_t value);
-  private:
-  int32_t _internal_ack_message_id() const;
-  void _internal_set_ack_message_id(int32_t value);
-  public:
-
-  // @@protoc_insertion_point(class_scope:robotnet.TerminateLeaseAck)
- private:
-  class _Internal;
-
-  template <typename T> friend class ::PROTOBUF_NAMESPACE_ID::Arena::InternalHelper;
-  typedef void InternalArenaConstructable_;
-  typedef void DestructorSkippable_;
-  struct Impl_ {
-    int32_t ack_message_sender_id_;
-    int32_t ack_message_id_;
+    int32_t lease_id_;
     mutable ::PROTOBUF_NAMESPACE_ID::internal::CachedSize _cached_size_;
   };
   union { Impl_ _impl_; };
@@ -1489,7 +1293,7 @@ class PayloadLocation final :
                &_PayloadLocation_default_instance_);
   }
   static constexpr int kIndexInFileMessages =
-    7;
+    6;
 
   friend void swap(PayloadLocation& a, PayloadLocation& b) {
     a.Swap(&b);
@@ -1690,7 +1494,7 @@ class PayloadLocations final :
                &_PayloadLocations_default_instance_);
   }
   static constexpr int kIndexInFileMessages =
-    8;
+    7;
 
   friend void swap(PayloadLocations& a, PayloadLocations& b) {
     a.Swap(&b);
@@ -2184,151 +1988,77 @@ inline ::robotnet::LeaseAck* RobotMessage::mutable_lease_ack() {
   return _msg;
 }
 
-// .robotnet.TerminateLease term_lease = 9;
-inline bool RobotMessage::_internal_has_term_lease() const {
-  return body_case() == kTermLease;
+// .robotnet.LeaseTermination lease_term = 9;
+inline bool RobotMessage::_internal_has_lease_term() const {
+  return body_case() == kLeaseTerm;
 }
-inline bool RobotMessage::has_term_lease() const {
-  return _internal_has_term_lease();
+inline bool RobotMessage::has_lease_term() const {
+  return _internal_has_lease_term();
 }
-inline void RobotMessage::set_has_term_lease() {
-  _impl_._oneof_case_[0] = kTermLease;
+inline void RobotMessage::set_has_lease_term() {
+  _impl_._oneof_case_[0] = kLeaseTerm;
 }
-inline void RobotMessage::clear_term_lease() {
-  if (_internal_has_term_lease()) {
+inline void RobotMessage::clear_lease_term() {
+  if (_internal_has_lease_term()) {
     if (GetArenaForAllocation() == nullptr) {
-      delete _impl_.body_.term_lease_;
+      delete _impl_.body_.lease_term_;
     }
     clear_has_body();
   }
 }
-inline ::robotnet::TerminateLease* RobotMessage::release_term_lease() {
-  // @@protoc_insertion_point(field_release:robotnet.RobotMessage.term_lease)
-  if (_internal_has_term_lease()) {
+inline ::robotnet::LeaseTermination* RobotMessage::release_lease_term() {
+  // @@protoc_insertion_point(field_release:robotnet.RobotMessage.lease_term)
+  if (_internal_has_lease_term()) {
     clear_has_body();
-    ::robotnet::TerminateLease* temp = _impl_.body_.term_lease_;
+    ::robotnet::LeaseTermination* temp = _impl_.body_.lease_term_;
     if (GetArenaForAllocation() != nullptr) {
       temp = ::PROTOBUF_NAMESPACE_ID::internal::DuplicateIfNonNull(temp);
     }
-    _impl_.body_.term_lease_ = nullptr;
+    _impl_.body_.lease_term_ = nullptr;
     return temp;
   } else {
     return nullptr;
   }
 }
-inline const ::robotnet::TerminateLease& RobotMessage::_internal_term_lease() const {
-  return _internal_has_term_lease()
-      ? *_impl_.body_.term_lease_
-      : reinterpret_cast< ::robotnet::TerminateLease&>(::robotnet::_TerminateLease_default_instance_);
+inline const ::robotnet::LeaseTermination& RobotMessage::_internal_lease_term() const {
+  return _internal_has_lease_term()
+      ? *_impl_.body_.lease_term_
+      : reinterpret_cast< ::robotnet::LeaseTermination&>(::robotnet::_LeaseTermination_default_instance_);
 }
-inline const ::robotnet::TerminateLease& RobotMessage::term_lease() const {
-  // @@protoc_insertion_point(field_get:robotnet.RobotMessage.term_lease)
-  return _internal_term_lease();
+inline const ::robotnet::LeaseTermination& RobotMessage::lease_term() const {
+  // @@protoc_insertion_point(field_get:robotnet.RobotMessage.lease_term)
+  return _internal_lease_term();
 }
-inline ::robotnet::TerminateLease* RobotMessage::unsafe_arena_release_term_lease() {
-  // @@protoc_insertion_point(field_unsafe_arena_release:robotnet.RobotMessage.term_lease)
-  if (_internal_has_term_lease()) {
+inline ::robotnet::LeaseTermination* RobotMessage::unsafe_arena_release_lease_term() {
+  // @@protoc_insertion_point(field_unsafe_arena_release:robotnet.RobotMessage.lease_term)
+  if (_internal_has_lease_term()) {
     clear_has_body();
-    ::robotnet::TerminateLease* temp = _impl_.body_.term_lease_;
-    _impl_.body_.term_lease_ = nullptr;
+    ::robotnet::LeaseTermination* temp = _impl_.body_.lease_term_;
+    _impl_.body_.lease_term_ = nullptr;
     return temp;
   } else {
     return nullptr;
   }
 }
-inline void RobotMessage::unsafe_arena_set_allocated_term_lease(::robotnet::TerminateLease* term_lease) {
+inline void RobotMessage::unsafe_arena_set_allocated_lease_term(::robotnet::LeaseTermination* lease_term) {
   clear_body();
-  if (term_lease) {
-    set_has_term_lease();
-    _impl_.body_.term_lease_ = term_lease;
+  if (lease_term) {
+    set_has_lease_term();
+    _impl_.body_.lease_term_ = lease_term;
   }
-  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:robotnet.RobotMessage.term_lease)
+  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:robotnet.RobotMessage.lease_term)
 }
-inline ::robotnet::TerminateLease* RobotMessage::_internal_mutable_term_lease() {
-  if (!_internal_has_term_lease()) {
+inline ::robotnet::LeaseTermination* RobotMessage::_internal_mutable_lease_term() {
+  if (!_internal_has_lease_term()) {
     clear_body();
-    set_has_term_lease();
-    _impl_.body_.term_lease_ = CreateMaybeMessage< ::robotnet::TerminateLease >(GetArenaForAllocation());
+    set_has_lease_term();
+    _impl_.body_.lease_term_ = CreateMaybeMessage< ::robotnet::LeaseTermination >(GetArenaForAllocation());
   }
-  return _impl_.body_.term_lease_;
+  return _impl_.body_.lease_term_;
 }
-inline ::robotnet::TerminateLease* RobotMessage::mutable_term_lease() {
-  ::robotnet::TerminateLease* _msg = _internal_mutable_term_lease();
-  // @@protoc_insertion_point(field_mutable:robotnet.RobotMessage.term_lease)
-  return _msg;
-}
-
-// .robotnet.TerminateLeaseAck term_lease_ack = 10;
-inline bool RobotMessage::_internal_has_term_lease_ack() const {
-  return body_case() == kTermLeaseAck;
-}
-inline bool RobotMessage::has_term_lease_ack() const {
-  return _internal_has_term_lease_ack();
-}
-inline void RobotMessage::set_has_term_lease_ack() {
-  _impl_._oneof_case_[0] = kTermLeaseAck;
-}
-inline void RobotMessage::clear_term_lease_ack() {
-  if (_internal_has_term_lease_ack()) {
-    if (GetArenaForAllocation() == nullptr) {
-      delete _impl_.body_.term_lease_ack_;
-    }
-    clear_has_body();
-  }
-}
-inline ::robotnet::TerminateLeaseAck* RobotMessage::release_term_lease_ack() {
-  // @@protoc_insertion_point(field_release:robotnet.RobotMessage.term_lease_ack)
-  if (_internal_has_term_lease_ack()) {
-    clear_has_body();
-    ::robotnet::TerminateLeaseAck* temp = _impl_.body_.term_lease_ack_;
-    if (GetArenaForAllocation() != nullptr) {
-      temp = ::PROTOBUF_NAMESPACE_ID::internal::DuplicateIfNonNull(temp);
-    }
-    _impl_.body_.term_lease_ack_ = nullptr;
-    return temp;
-  } else {
-    return nullptr;
-  }
-}
-inline const ::robotnet::TerminateLeaseAck& RobotMessage::_internal_term_lease_ack() const {
-  return _internal_has_term_lease_ack()
-      ? *_impl_.body_.term_lease_ack_
-      : reinterpret_cast< ::robotnet::TerminateLeaseAck&>(::robotnet::_TerminateLeaseAck_default_instance_);
-}
-inline const ::robotnet::TerminateLeaseAck& RobotMessage::term_lease_ack() const {
-  // @@protoc_insertion_point(field_get:robotnet.RobotMessage.term_lease_ack)
-  return _internal_term_lease_ack();
-}
-inline ::robotnet::TerminateLeaseAck* RobotMessage::unsafe_arena_release_term_lease_ack() {
-  // @@protoc_insertion_point(field_unsafe_arena_release:robotnet.RobotMessage.term_lease_ack)
-  if (_internal_has_term_lease_ack()) {
-    clear_has_body();
-    ::robotnet::TerminateLeaseAck* temp = _impl_.body_.term_lease_ack_;
-    _impl_.body_.term_lease_ack_ = nullptr;
-    return temp;
-  } else {
-    return nullptr;
-  }
-}
-inline void RobotMessage::unsafe_arena_set_allocated_term_lease_ack(::robotnet::TerminateLeaseAck* term_lease_ack) {
-  clear_body();
-  if (term_lease_ack) {
-    set_has_term_lease_ack();
-    _impl_.body_.term_lease_ack_ = term_lease_ack;
-  }
-  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:robotnet.RobotMessage.term_lease_ack)
-}
-inline ::robotnet::TerminateLeaseAck* RobotMessage::_internal_mutable_term_lease_ack() {
-  if (!_internal_has_term_lease_ack()) {
-    clear_body();
-    set_has_term_lease_ack();
-    _impl_.body_.term_lease_ack_ = CreateMaybeMessage< ::robotnet::TerminateLeaseAck >(GetArenaForAllocation());
-  }
-  return _impl_.body_.term_lease_ack_;
-}
-inline ::robotnet::TerminateLeaseAck* RobotMessage::mutable_term_lease_ack() {
-  ::robotnet::TerminateLeaseAck* _msg = _internal_mutable_term_lease_ack();
-  // @@protoc_insertion_point(field_mutable:robotnet.RobotMessage.term_lease_ack)
+inline ::robotnet::LeaseTermination* RobotMessage::mutable_lease_term() {
+  ::robotnet::LeaseTermination* _msg = _internal_mutable_lease_term();
+  // @@protoc_insertion_point(field_mutable:robotnet.RobotMessage.lease_term)
   return _msg;
 }
 
@@ -2659,90 +2389,26 @@ LeaseAck::known_leases() const {
 
 // -------------------------------------------------------------------
 
-// TerminateLease
+// LeaseTermination
 
-// int32 lease_sender_id = 1;
-inline void TerminateLease::clear_lease_sender_id() {
-  _impl_.lease_sender_id_ = 0;
+// int32 lease_id = 1;
+inline void LeaseTermination::clear_lease_id() {
+  _impl_.lease_id_ = 0;
 }
-inline int32_t TerminateLease::_internal_lease_sender_id() const {
-  return _impl_.lease_sender_id_;
+inline int32_t LeaseTermination::_internal_lease_id() const {
+  return _impl_.lease_id_;
 }
-inline int32_t TerminateLease::lease_sender_id() const {
-  // @@protoc_insertion_point(field_get:robotnet.TerminateLease.lease_sender_id)
-  return _internal_lease_sender_id();
+inline int32_t LeaseTermination::lease_id() const {
+  // @@protoc_insertion_point(field_get:robotnet.LeaseTermination.lease_id)
+  return _internal_lease_id();
 }
-inline void TerminateLease::_internal_set_lease_sender_id(int32_t value) {
+inline void LeaseTermination::_internal_set_lease_id(int32_t value) {
   
-  _impl_.lease_sender_id_ = value;
+  _impl_.lease_id_ = value;
 }
-inline void TerminateLease::set_lease_sender_id(int32_t value) {
-  _internal_set_lease_sender_id(value);
-  // @@protoc_insertion_point(field_set:robotnet.TerminateLease.lease_sender_id)
-}
-
-// int32 lease_message_id = 2;
-inline void TerminateLease::clear_lease_message_id() {
-  _impl_.lease_message_id_ = 0;
-}
-inline int32_t TerminateLease::_internal_lease_message_id() const {
-  return _impl_.lease_message_id_;
-}
-inline int32_t TerminateLease::lease_message_id() const {
-  // @@protoc_insertion_point(field_get:robotnet.TerminateLease.lease_message_id)
-  return _internal_lease_message_id();
-}
-inline void TerminateLease::_internal_set_lease_message_id(int32_t value) {
-  
-  _impl_.lease_message_id_ = value;
-}
-inline void TerminateLease::set_lease_message_id(int32_t value) {
-  _internal_set_lease_message_id(value);
-  // @@protoc_insertion_point(field_set:robotnet.TerminateLease.lease_message_id)
-}
-
-// -------------------------------------------------------------------
-
-// TerminateLeaseAck
-
-// int32 ack_message_sender_id = 1;
-inline void TerminateLeaseAck::clear_ack_message_sender_id() {
-  _impl_.ack_message_sender_id_ = 0;
-}
-inline int32_t TerminateLeaseAck::_internal_ack_message_sender_id() const {
-  return _impl_.ack_message_sender_id_;
-}
-inline int32_t TerminateLeaseAck::ack_message_sender_id() const {
-  // @@protoc_insertion_point(field_get:robotnet.TerminateLeaseAck.ack_message_sender_id)
-  return _internal_ack_message_sender_id();
-}
-inline void TerminateLeaseAck::_internal_set_ack_message_sender_id(int32_t value) {
-  
-  _impl_.ack_message_sender_id_ = value;
-}
-inline void TerminateLeaseAck::set_ack_message_sender_id(int32_t value) {
-  _internal_set_ack_message_sender_id(value);
-  // @@protoc_insertion_point(field_set:robotnet.TerminateLeaseAck.ack_message_sender_id)
-}
-
-// int32 ack_message_id = 2;
-inline void TerminateLeaseAck::clear_ack_message_id() {
-  _impl_.ack_message_id_ = 0;
-}
-inline int32_t TerminateLeaseAck::_internal_ack_message_id() const {
-  return _impl_.ack_message_id_;
-}
-inline int32_t TerminateLeaseAck::ack_message_id() const {
-  // @@protoc_insertion_point(field_get:robotnet.TerminateLeaseAck.ack_message_id)
-  return _internal_ack_message_id();
-}
-inline void TerminateLeaseAck::_internal_set_ack_message_id(int32_t value) {
-  
-  _impl_.ack_message_id_ = value;
-}
-inline void TerminateLeaseAck::set_ack_message_id(int32_t value) {
-  _internal_set_ack_message_id(value);
-  // @@protoc_insertion_point(field_set:robotnet.TerminateLeaseAck.ack_message_id)
+inline void LeaseTermination::set_lease_id(int32_t value) {
+  _internal_set_lease_id(value);
+  // @@protoc_insertion_point(field_set:robotnet.LeaseTermination.lease_id)
 }
 
 // -------------------------------------------------------------------
@@ -2966,8 +2632,6 @@ PayloadLocations::payload_location() const {
 #ifdef __GNUC__
   #pragma GCC diagnostic pop
 #endif  // __GNUC__
-// -------------------------------------------------------------------
-
 // -------------------------------------------------------------------
 
 // -------------------------------------------------------------------

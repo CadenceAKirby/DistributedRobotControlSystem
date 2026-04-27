@@ -1,7 +1,15 @@
-# robot ids must start at 0 and strictly increase by 1
-# ex: 0, 1, 2,...
-# payloads cannot exist at robot starting positions
-# map must be a square grid
+# Lease-expiry stress mission.
+# Valid against mission1.yaml's explicit invariants:
+# - square grid
+# - robot ids are 0, 1, 2, 3
+# - no payload starts on a robot start cell
+#
+# Expected failure mode:
+# The active payload creates a long lease. calculateLeaseTime() budgets the
+# outbound/load/carry work but not the full return-to-base traversal, while the
+# current behavior keeps the lease active during that return. The carrier should
+# deliver the payload, then expire its current lease before reaching base and
+# enter Stuck, preventing MissionAccomplished from succeeding.
 
 grid:
   rows: 20
@@ -37,36 +45,14 @@ sharedBounds:
 payloads:
   - id: 0
     start:
-      row: 2
+      row: 1
       col: 2
       layer: 0
     goal:
-      row: 9
-      col: 4
+      row: 18
+      col: 18
       layer: 0
-    mass: 3
-
-  - id: 1
-    start:
-      row: 3
-      col: 3
-      layer: 0
-    goal:
-      row: 9
-      col: 4
-      layer: 1
-    mass: 5
-
-  - id: 2
-    start:
-      row: 8
-      col: 2
-      layer: 0
-    goal:
-      row: 9
-      col: 4
-      layer: 2
-    mass: 10
+    mass: 1
 
 fuelStations:
   - id: 1

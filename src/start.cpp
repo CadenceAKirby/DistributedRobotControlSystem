@@ -15,6 +15,7 @@
 
 static const int MAX_ROBOTS = 8; 
 static const auto SLEEP_TIME = std::chrono::milliseconds(100);
+static const float MSG_DROP_RATE = 0.25; 
 
 namespace {
 
@@ -196,6 +197,20 @@ void massSendMsg(robotnet::RobotMessage msg, std::vector<Robot>& robots, int sen
         }
     }
 }
+
+// void sendMsg(robotnet::RobotMessage msg, std::vector<Robot>& robots, 
+//             int recipientId, int senderId) {
+//     if (recipientId == -1) {
+//         for (Robot& recipient : robots) {
+//             // Don't send to self
+//             if (recipient.getId() != senderId) {
+//                 recipient.addToInbox(msg); 
+//             }
+//         }
+//     } else {
+//         robots[recipientId].addToInbox(msg);
+//     }
+// }
 
 }  // namespace
 

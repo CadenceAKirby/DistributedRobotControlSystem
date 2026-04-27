@@ -20,6 +20,7 @@ class Robot {
     std::unordered_map<Position, SensorData> sensorInput; 
     std::vector<robotnet::RobotMessage> inbox; 
     std::vector<robotnet::RobotMessage> outbox; 
+    std::unordered_map<int, ResendMessage> msgId2ResendMsg;
     int globalTickCount;
     int messageId; 
     int leaseId;
@@ -50,6 +51,7 @@ public:
     const std::unordered_map<int, LamportStamp>& getPayloadId2LampClock() const 
         {return payloadId2LampClock;}
     void setSensorInput(std::vector<SensorData> input);
+    const std::unordered_map<Position, SensorData>& getSensorInput() {return sensorInput;}
     void addToOutbox(robotnet::RobotMessage msg) {
         outbox.push_back(msg);  
     }
@@ -98,8 +100,8 @@ public:
     bool isLeasePendingTask() const {return isState<LeasePending>(currTask);}
     bool isStuckTask() const {return isState<Stuck>(currTask);}
     Task& getTask() {return currTask;}
-    void assignMoveTask(const Position& goalPos, bool returningToBase) {
-        currTask = Moving{0, goalPos, returningToBase};
+    void assignMoveTask(const Position& goalPos, bool returningToBase, int posIdx) {
+        currTask = Moving{0, goalPos, returningToBase, posIdx};
     }
     void assignIdleTask() {
         currTask = Idle{};
@@ -107,8 +109,8 @@ public:
     void assignLoadTask(int payloadId) {
         currTask = Loading{0, payloadId};
     }
-    void assignCarryTask(int payloadId, Position goalPos, int goalLayer) {
-        currTask = Carrying{0, payloadId, goalPos, goalLayer};
+    void assignCarryTask(int payloadId, Position goalPos, int goalLayer, int posIdx) {
+        currTask = Carrying{0, payloadId, goalPos, goalLayer, posIdx};
     }
     void assignStuckTask() {
         currTask = Stuck{}; 
@@ -117,8 +119,14 @@ public:
     void assignLeasePendingTask();
     void createLease(); 
     void tickTask(); 
+    void tickCarryPosIdx();
+    void tickMovePosIdx(int dir);
     void adjustKnownLeaseTimers();
     int getInboxSize() {return inbox.size();}
+    void addResendMsg(int msgId, ResendMessage resendMsg) {
+        msgId2ResendMsg[msgId] = resendMsg; 
+    }
+    void resendMessages(); 
 
     // Returns true if this robot thinks that all payloads have been moved to
     // their correct position
@@ -204,6 +212,18 @@ public:
 class IsIdleTask : public BT::ConditionNode {
 public:
     IsIdleTask(const std::string& name, const BT::NodeConfig& config)
+        : BT::ConditionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class IsAtBase : public BT::ConditionNode {
+public:
+    IsAtBase(const std::string& name, const BT::NodeConfig& config)
         : BT::ConditionNode(name, config) {}
 
     static BT::PortsList providedPorts() {
@@ -326,6 +346,18 @@ public:
     BT::NodeStatus tick() override;
 };
 
+class IsNextPosOpenForCarry : public BT::ConditionNode {
+public:
+    IsNextPosOpenForCarry(const std::string& name, const BT::NodeConfig& config)
+        : BT::ConditionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
 class IsCarryComplete : public BT::ConditionNode {
 public:
     IsCarryComplete(const std::string& name, const BT::NodeConfig& config)
@@ -395,6 +427,18 @@ public:
 class AssignIdleTask : public BT::SyncActionNode {
 public:
     AssignIdleTask(const std::string& name, const BT::NodeConfig& config)
+        : BT::SyncActionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class TerminateLease : public BT::SyncActionNode {
+public:
+    TerminateLease(const std::string& name, const BT::NodeConfig& config)
         : BT::SyncActionNode(name, config) {}
 
     static BT::PortsList providedPorts() {

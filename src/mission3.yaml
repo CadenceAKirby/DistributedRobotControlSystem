@@ -1,0 +1,74 @@
+# High-contention mission intended to stress collision handling.
+# Four robots start on the cardinal axes around the center.
+# Each nearby payload wants to move to the opposite side, so the
+# shortest paths all run through the center cross.
+
+grid:
+  rows: 11
+  cols: 11
+
+robots:
+  - id: 0
+    start:
+      row: 1
+      col: 5
+
+  - id: 1
+    start:
+      row: 9
+      col: 5
+
+  - id: 2
+    start:
+      row: 5
+      col: 1
+
+  - id: 3
+    start:
+      row: 5
+      col: 9
+
+payloads:
+  - id: 0
+    start:
+      row: 2
+      col: 5
+      layer: 0
+    goal:
+      row: 8
+      col: 5
+      layer: 0
+    mass: 1
+
+  - id: 1
+    start:
+      row: 8
+      col: 5
+      layer: 0
+    goal:
+      row: 2
+      col: 5
+      layer: 0
+    mass: 1
+
+  - id: 2
+    start:
+      row: 5
+      col: 2
+      layer: 0
+    goal:
+      row: 5
+      col: 8
+      layer: 0
+    mass: 1
+
+  - id: 3
+    start:
+      row: 5
+      col: 8
+      layer: 0
+    goal:
+      row: 5
+      col: 2
+      layer: 0
+    mass: 1
