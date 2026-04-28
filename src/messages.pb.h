@@ -849,12 +849,12 @@ class LeaseInfo final :
   // accessors -------------------------------------------------------
 
   enum : int {
-    kPositionsFieldNumber = 4,
+    kPositionsFieldNumber = 5,
     kHolderRobotIdFieldNumber = 1,
     kLeaseIdFieldNumber = 2,
     kLeaseTimeFieldNumber = 3,
   };
-  // repeated .robotnet.Position positions = 4;
+  // repeated .robotnet.Position positions = 5;
   int positions_size() const;
   private:
   int _internal_positions_size() const;
@@ -2263,7 +2263,7 @@ inline void LeaseInfo::set_lease_time(int32_t value) {
   // @@protoc_insertion_point(field_set:robotnet.LeaseInfo.lease_time)
 }
 
-// repeated .robotnet.Position positions = 4;
+// repeated .robotnet.Position positions = 5;
 inline int LeaseInfo::_internal_positions_size() const {
   return _impl_.positions_.size();
 }

@@ -43,3 +43,4 @@ TODO: need to process lease requests in certain order (if we have two conflictin
 one should get the affirmative ack?)
 TODO: replace runtime errors with more lively behavior
 TODO: When we acquire lease make sure we actually have enough time to do our mission. 
+TODO: modify known lease message schema to communicate about terminated leases

@@ -264,7 +264,7 @@ const char descriptor_table_protodef_messages_2eproto[] PROTOBUF_SECTION_VARIABL
   "t.Position\022\022\n\nlease_time\030\003 \001(\005\"q\n\tLeaseI"
   "nfo\022\027\n\017holder_robot_id\030\001 \001(\005\022\020\n\010lease_id"
   "\030\002 \001(\005\022\022\n\nlease_time\030\003 \001(\005\022%\n\tpositions\030"
-  "\004 \003(\0132\022.robotnet.Position\"`\n\010LeaseAck\022\020\n"
+  "\005 \003(\0132\022.robotnet.Position\"`\n\010LeaseAck\022\020\n"
   "\010lease_id\030\001 \001(\005\022\027\n\017affirmative_ack\030\002 \001(\010"
   "\022)\n\014known_leases\030\003 \003(\0132\023.robotnet.LeaseI"
   "nfo\"$\n\020LeaseTermination\022\020\n\010lease_id\030\001 \001("
@@ -1450,16 +1450,16 @@ const char* LeaseInfo::_InternalParse(const char* ptr, ::_pbi::ParseContext* ctx
         } else
           goto handle_unusual;
         continue;
-      // repeated .robotnet.Position positions = 4;
-      case 4:
-        if (PROTOBUF_PREDICT_TRUE(static_cast<uint8_t>(tag) == 34)) {
+      // repeated .robotnet.Position positions = 5;
+      case 5:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<uint8_t>(tag) == 42)) {
           ptr -= 1;
           do {
             ptr += 1;
             ptr = ctx->ParseMessage(_internal_add_positions(), ptr);
             CHK_(ptr);
             if (!ctx->DataAvailable(ptr)) break;
-          } while (::PROTOBUF_NAMESPACE_ID::internal::ExpectTag<34>(ptr));
+          } while (::PROTOBUF_NAMESPACE_ID::internal::ExpectTag<42>(ptr));
         } else
           goto handle_unusual;
         continue;
@@ -1510,12 +1510,12 @@ uint8_t* LeaseInfo::_InternalSerialize(
     target = ::_pbi::WireFormatLite::WriteInt32ToArray(3, this->_internal_lease_time(), target);
   }
 
-  // repeated .robotnet.Position positions = 4;
+  // repeated .robotnet.Position positions = 5;
   for (unsigned i = 0,
       n = static_cast<unsigned>(this->_internal_positions_size()); i < n; i++) {
     const auto& repfield = this->_internal_positions(i);
     target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::
-        InternalWriteMessage(4, repfield, repfield.GetCachedSize(), target, stream);
+        InternalWriteMessage(5, repfield, repfield.GetCachedSize(), target, stream);
   }
 
   if (PROTOBUF_PREDICT_FALSE(_internal_metadata_.have_unknown_fields())) {
@@ -1534,7 +1534,7 @@ size_t LeaseInfo::ByteSizeLong() const {
   // Prevent compiler warnings about cached_has_bits being unused
   (void) cached_has_bits;
 
-  // repeated .robotnet.Position positions = 4;
+  // repeated .robotnet.Position positions = 5;
   total_size += 1UL * this->_internal_positions_size();
   for (const auto& msg : this->_impl_.positions_) {
     total_size +=

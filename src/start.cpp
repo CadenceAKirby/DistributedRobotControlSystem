@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <chrono>
 #include <optional>
+#include <string>
 #include <thread>
 #include <stdexcept>
 #include <vector>
@@ -212,12 +213,32 @@ void massSendMsg(robotnet::RobotMessage msg, std::vector<Robot>& robots, int sen
 //     }
 // }
 
+std::string getMissionPathFromArgs(int argc, char* argv[]) {
+    if (argc == 1) {
+        return "src/mission.yaml";
+    }
+
+    if (argc != 2) {
+        throw std::runtime_error("Usage: ./sandbox [mission_number]");
+    }
+
+    const std::string missionNumber = argv[1];
+    if (missionNumber.empty() ||
+        missionNumber.find_first_not_of("0123456789") != std::string::npos) {
+        throw std::runtime_error("Mission argument must be a number");
+    }
+
+    return "src/mission" + missionNumber + ".yaml";
+}
+
 }  // namespace
 
-int main() {
+int main(int argc, char* argv[]) {
     initLogFile("simulation.log");
     logLine("simulation start");
-    YAML::Node mission = YAML::LoadFile("src/mission.yaml");
+    const std::string missionPath = getMissionPathFromArgs(argc, argv);
+    logLine("loading mission file " + missionPath);
+    YAML::Node mission = YAML::LoadFile(missionPath);
     int rows = mission["grid"]["rows"].as<int>();
     int cols = mission["grid"]["cols"].as<int>();
     const int mapSize = rows;

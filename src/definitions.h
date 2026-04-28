@@ -9,6 +9,7 @@ static const double ROBOT_FAILURE_MARGIN_TICKS = 10.0;
 static const double NETWORK_MARGIN_TICKS = 5.0;
 // Worst case clock drift is delta .01 time units per tree tick
 static const double WORST_CASE_CLOCK_DRIFT_DELTA = 0.1; 
+static const int PAYLOAD_POSITION_SEND_TICKS = 5; 
 
 struct Position {
     int row;
@@ -52,6 +53,11 @@ struct Lease {
     bool operator==(const Lease& other) const {
         return id == other.id;
     }
+};
+
+struct KnownLease {
+    Lease lease; 
+    bool terminated; 
 };
 
 namespace std {

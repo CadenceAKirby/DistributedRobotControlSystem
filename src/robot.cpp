@@ -154,12 +154,12 @@ void processMessages(Robot* robot) {
                     break; 
                 }
                 for (const auto& lease : msg.lease_ack().known_leases()) {
-                    const std::unordered_map<int, Lease>& knownLeases = 
-                        robot->getKnownLeases();
+                    const std::unordered_map<int, KnownLease>& knownLeases = 
+                        robot->getKnownLeases(); 
                     if ((knownLeases.find(lease.holder_robot_id()) == knownLeases.end()) ||
-                            (knownLeases.at(lease.holder_robot_id()).id < lease.lease_id())) {
+                            (knownLeases.at(lease.holder_robot_id()).lease.id < lease.lease_id())) {
                         // => We have not heard of an active lease from this robot or
-                        //    there is a more up-to-date lease from this robot
+                        //    there is a more up-to-date lease from this robot or
                         std::vector<Position> positions;
                         for (const auto& msgPositions : lease.positions()) {
                             Position pos = {msgPositions.row(), msgPositions.col()};
@@ -171,7 +171,8 @@ void processMessages(Robot* robot) {
                             0, // TODO: actually transfer the duration information if necessary
                             lease.lease_time() - (robot->getLocalClock() - msg.timestamp())
                         };
-                        robot->addToKnownLeases(lease.holder_robot_id(), leaseToAdd);
+                        KnownLease knownLease = {leaseToAdd, false}; 
+                        robot->addToKnownLeases(lease.holder_robot_id(), knownLease);
                     }
                 }
                 if (msg.lease_ack().affirmative_ack()) {
@@ -188,24 +189,24 @@ void processMessages(Robot* robot) {
                 break;
             }
             case robotnet::RobotMessage::kLeaseReq: {
-                
-                // Case 1: We get a super late lease req after we already acked that lease and 
-                // it expired or was terminated
-                // => We have to reack because maybe the original robot never got the ack
-
-                // Case 2: We get a duplicate lease req for a lease we currently have in known leases
-                // => Still have to reack 
-
-                // Both of these cases should be handled albeit with some recomputation 
+            
+                // Case: We get a duplicate lease req for a lease we currently have in known leases
+                // => Still have to reack but will do recomputation 
 
                 auto it = robot->getKnownLeases().find(msg.sender_id());
                 if (it != robot->getKnownLeases().end()) {
+                    const int knownLeaseId = it->second.lease.id;
+                    const int incomingLeaseId = msg.lease_req().lease_id();
+                    // Ignore if this lease has already been terminated
+                    if (it->second.terminated && knownLeaseId == incomingLeaseId) {
+                        break; 
+                    }
                     // Ignore if lease request is outdated
-                    if (it->second.id > msg.lease_req().lease_id()) {
+                    if (knownLeaseId > incomingLeaseId) {
                         break; 
                     }
                     // If there is an active lease from the sender with lower id it is outdated 
-                    if (it->second.id < msg.lease_req().lease_id()) {
+                    if (knownLeaseId < incomingLeaseId) {
                         robot->removeKnownLease(msg.sender_id()); 
                     }
                 }
@@ -222,10 +223,13 @@ void processMessages(Robot* robot) {
                 }
                 std::unordered_map<int, Lease> conflictingLeases;
                 for (const auto& [robotId, knownLease] : robot->getKnownLeases()) {
-                    for (const Position& pos : knownLease.positions) {
+                    if (knownLease.terminated) {
+                        continue; 
+                    }
+                    for (const Position& pos : knownLease.lease.positions) {
                         if (incomingLeasePositionsSet.find(pos) != incomingLeasePositionsSet.end()
                             && robotId != msg.sender_id()) {            
-                            conflictingLeases.insert({robotId, knownLease}); 
+                            conflictingLeases.insert({robotId, knownLease.lease}); 
                             positiveAck = false; 
                         }
                     }
@@ -258,7 +262,8 @@ void processMessages(Robot* robot) {
                         0, //TODO: update this duration later if needed?
                         msg.lease_req().lease_time()
                     };
-                    robot->addToKnownLeases(msg.sender_id(), leaseToAdd);
+                    KnownLease knownLease = {leaseToAdd, false};
+                    robot->addToKnownLeases(msg.sender_id(), knownLease);
                 }
                 robotnet::RobotMessage ackMsg;
                 ackMsg.set_sender_id(robot->getId());
@@ -290,7 +295,8 @@ void processMessages(Robot* robot) {
             case robotnet::RobotMessage::kLeaseTerm: {
                 auto it = robot->getKnownLeases().find(msg.sender_id()); 
                 if (it != robot->getKnownLeases().end() && 
-                    it->second.id == msg.lease_term().lease_id()) {
+                    it->second.lease.id == msg.lease_term().lease_id() &&
+                    !it->second.terminated) {
                     robot->removeKnownLease(msg.sender_id()); 
                 }
             }
@@ -413,7 +419,8 @@ void Robot::assignLeasePendingTask() {
         }
         leaseReq->set_lease_time(leaseAttempt->lease.duration); 
         currTask = LeasePending{localClock, LEASE_PENDING_WAIT_TIME, msg, 0};
-        addToKnownLeases(id, leaseAttempt->lease); 
+        KnownLease knownLease = {leaseAttempt->lease, false};
+        addToKnownLeases(id, knownLease); 
     }
 }
 
@@ -435,28 +442,34 @@ void Robot::adjustKnownLeaseTimers() {
     for (const auto& [robotId, knownLease] : knownLeases) {
         auto it = knownLeases.find(robotId); 
         if (it != knownLeases.end()) {
-            it->second.timeLeft -= clockRate; 
-            if (it->second.timeLeft <= 0) {
+            it->second.lease.timeLeft -= clockRate; 
+            if (it->second.lease.timeLeft <= 0) {
                 robotIdsWithExpiredLeases.push_back(robotId); 
             }
         }
     }
-    // Delete expired leases
+    // Mark expired leases as terminated
     for (int robotId : robotIdsWithExpiredLeases) {
-        knownLeases.erase(robotId); 
+        auto it = knownLeases.find(robotId);
+        if (it != knownLeases.end()) {
+            it->second.terminated = true; 
+        }
     }
 }
 
-void Robot::addToKnownLeases(int senderId, const Lease& lease) {
+void Robot::addToKnownLeases(int senderId, const KnownLease& knownLease) {
     if (senderId == id) {
         std::cout << "Overwriting my known lease!" << std::endl; 
     }
     knownLeases.erase(senderId);
-    knownLeases.emplace(senderId, lease); 
+    knownLeases.emplace(senderId, knownLease); 
 }
 
 void Robot::updateOnePayloadLoc(int payloadId, Position newPos) {
     Payload& payload = payloads.at(payloadId).payload;
+    if (payload.currPos == newPos) {
+        return;
+    }
     payload.currPos = newPos;
     // See if we need to update this payload's layer data
     int maxExistingLayer = -1;
@@ -465,9 +478,6 @@ void Robot::updateOnePayloadLoc(int payloadId, Position newPos) {
     }
     payload.currLayer = maxExistingLayer + 1; 
 
-    // if (newPos == payload.goalPos) {
-    //     payload.currLayer = payload.goalLayer;
-    // }
     payloadId2LampClock[payloadId].clock++; 
     payloadId2LampClock[payloadId].senderId = id; 
 }
@@ -488,12 +498,46 @@ void Robot::tickMovePosIdx(int dir) {
     moveTask.posIdx += dir; 
 }
 
+void Robot::removeKnownLease(int senderId) {
+    auto it = knownLeases.find(senderId); 
+    if (it != knownLeases.end()) {
+       it->second.terminated = true;  
+    }
+}
+
 int Robot::getMostRecentLeaseId(int robotId) {
     auto it = mostRecentLeaseIds.find(robotId);
     if (it == mostRecentLeaseIds.end()) {
         return -1;
     } else {
         return it->second; 
+    }
+}
+
+void Robot::preparePayloadPosMessages() {
+    for (const auto& [payloadId, payloadState] : payloads) {
+        bool carryBool = false; 
+        if (isCarryTask()) {
+            const Carrying& carryTask = std::get<Carrying>(getTask());
+            const Payload& currPayload = payloads.at(carryTask.payloadId).payload; 
+            bool carryBool = (carryTask.goalPos != currPayload.currPos);
+        }
+        robotnet::RobotMessage msg;
+        incMessageId(); 
+        msg.set_message_id(messageId); 
+        msg.set_sender_id(id);
+        msg.set_recipient_id(-1); 
+        robotnet::PayloadLocation* payloadLocation = msg.mutable_payload_location();
+        Payload payload = payloads.at(payloadId).payload;
+        payloadLocation->set_payload_id(payload.id);
+        robotnet::Position* pos = payloadLocation->mutable_pos();
+        pos->set_row(payload.currPos.row); 
+        pos->set_col(payload.currPos.col);
+        payloadLocation->set_layer(payload.currLayer);
+        payloadLocation->set_lamp_clock(
+            payloadId2LampClock.at(payloadId).clock);
+        payloadLocation->set_carrying(carryBool); 
+        addToOutbox(msg);     
     }
 }
 
@@ -510,9 +554,9 @@ BT::NodeStatus ServiceTick::tick() {
     }
     logLine("  robot " + std::to_string(robot->getId()) + 
             + ":");
-    for (const auto& [robotId, lease]: robot->getKnownLeases()) {
+    for (const auto& [robotId, knownLease]: robot->getKnownLeases()) {
         logLine("known lease for robot: " + std::to_string(robotId));
-        logLine(toString(lease)); 
+        logLine(toString(knownLease.lease)); 
     }
 
     robot->incGlobalTickCount();
@@ -537,6 +581,9 @@ BT::NodeStatus ServiceTick::tick() {
     }
     robot->adjustKnownLeaseTimers(); 
     robot->resendMessages(); 
+    if (robot->getGlobalTickCount() % PAYLOAD_POSITION_SEND_TICKS == 0) {
+        robot->preparePayloadPosMessages(); 
+    }
     processMessages(robot); 
     return BT::NodeStatus::SUCCESS;
 }
@@ -828,8 +875,11 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
     // or are not blocked)
 
     std::unordered_set<Position> unavailablePositions;
-    for (const auto& [leaseHolderId, lease] : robot->getKnownLeases()) {
-        for (const Position& pos : lease.positions) {
+    for (const auto& [leaseHolderId, knownLease] : robot->getKnownLeases()) {
+        if (knownLease.terminated) {
+            continue; 
+        }
+        for (const Position& pos : knownLease.lease.positions) {
             unavailablePositions.insert(pos);
         }
     }

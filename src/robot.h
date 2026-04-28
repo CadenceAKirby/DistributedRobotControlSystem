@@ -27,7 +27,7 @@ class Robot {
     std::optional<Lease> currLease; 
     std::optional<LeaseAttempt> leaseAttempt;
     // Map robot id to {leaseId, lease}
-    std::unordered_map<int, Lease> knownLeases;
+    std::unordered_map<int, KnownLease> knownLeases;
     std::unordered_map<int, int> mostRecentLeaseIds; 
     const sf::Color color; 
     double localClock; 
@@ -77,10 +77,10 @@ public:
     int getLeaseId() const {return leaseId;}
     Lease* getCurrLease(); 
     LeaseAttempt* getLeaseAttempt();
-    const std::unordered_map<int, Lease>& getKnownLeases() const {return knownLeases;}
+    const std::unordered_map<int, KnownLease>& getKnownLeases() const {return knownLeases;}
     // Overwrites existing entries
-    void addToKnownLeases(int senderId, const Lease& lease);
-    void removeKnownLease(int senderId) {knownLeases.erase(senderId);}
+    void addToKnownLeases(int senderId, const KnownLease& knownLease);
+    void removeKnownLease(int senderId);
     bool hasLease() const {return currLease.has_value();}
     bool hasLeaseAttempt() const {return leaseAttempt.has_value();}
     void setLeaseAttempt(const LeaseAttempt& attempt) {
@@ -132,6 +132,7 @@ public:
     // Returns most recent lease id for robot or -1 for no lease
     int getMostRecentLeaseId(int robotId);
     void addMostRecentLeaseId(int robotId, int leaseId) {mostRecentLeaseIds[robotId] = leaseId;}
+    void preparePayloadPosMessages();
 
     // Returns true if this robot thinks that all payloads have been moved to
     // their correct position
