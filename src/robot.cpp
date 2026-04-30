@@ -169,7 +169,7 @@ void processMessages(Robot* robot) {
                             lease.lease_id(),
                             positions,
                             0, // TODO: actually transfer the duration information if necessary
-                            lease.lease_time() - (robot->getLocalClock() - msg.timestamp())
+                            lease.lease_time()
                         };
                         KnownLease knownLease = {leaseToAdd, false}; 
                         robot->addToKnownLeases(lease.holder_robot_id(), knownLease);
@@ -182,6 +182,7 @@ void processMessages(Robot* robot) {
                             std::to_string(msg.sender_id()) +
                             " lease_id=" + std::to_string(msg.lease_ack().lease_id()));
                 } else {
+                    robot->prepareLeaseTermMsg(robot->getLeaseAttempt()->lease.id); 
                     robot->clearLeaseAttempt(); 
                     robot->assignIdleTask(); 
                     robot->removeKnownLease(robot->getId()); 
@@ -245,16 +246,7 @@ void processMessages(Robot* robot) {
                         }
                     }
                 }
-                if (robot->hasLease()) {
-                    for (const Position& pos : robot->getCurrLease()->positions) {
-                        if (incomingLeasePositionsSet.find(pos) != incomingLeasePositionsSet.end()) {
-                            throw std::runtime_error("mismatch between known leases and current lease!");
-                        }
-                    }
-                }
-
-    
-                
+                    
                 if (positiveAck) {
                     Lease leaseToAdd = {
                         msg.lease_req().lease_id(),
@@ -278,7 +270,7 @@ void processMessages(Robot* robot) {
                     robotnet::LeaseInfo* leaseInfo = leaseAck->add_known_leases();
                     leaseInfo->set_holder_robot_id(holderId);
                     leaseInfo->set_lease_id(conflictingLease.id);
-                    leaseInfo->set_lease_time(conflictingLease.duration);
+                    leaseInfo->set_lease_time(conflictingLease.timeLeft);
                     for (const auto& pos : conflictingLease.positions) {
                         robotnet::Position* msgPos = leaseInfo->add_positions();
                         msgPos->set_row(pos.row);
@@ -311,10 +303,12 @@ void processMessages(Robot* robot) {
 
 // Class Robot
 
-Robot::Robot(int id, int numRobots, int mapSize, Position pos, const sf::Color& color,
-             std::unordered_map<int, PayloadState>& payloadStates)
+Robot::Robot(int id, int numRobots, std::vector<Position>& otherRobotBasePositions, 
+             std::vector<Position> terrain, int mapSize, Position pos, const sf::Color& color,
+    std::unordered_map<int, PayloadState>& payloadStates)
     :
-    id(id), numRobots(numRobots), mapSize(mapSize), pos(pos), basePos(pos),
+    id(id), numRobots(numRobots), mapSize(mapSize),
+    otherRobotBasePositions(otherRobotBasePositions), terrain(terrain), pos(pos), basePos(pos),
     payloads(payloadStates), fuel(FUEL_MAX),
     currTask(Idle{}), globalTickCount(0), messageId(0), leaseId(0), currLease(std::nullopt),
     leaseAttempt(std::nullopt), color(color), localClock(0.0), clockRate(1.0)
@@ -335,7 +329,6 @@ bool Robot::missionAccomplished() {
                 return false;
         }
     }
-    std::cout << "Mission Accomplished" << std::endl;
     return true; 
 }
 
@@ -555,7 +548,8 @@ BT::NodeStatus ServiceTick::tick() {
     logLine("  robot " + std::to_string(robot->getId()) + 
             + ":");
     for (const auto& [robotId, knownLease]: robot->getKnownLeases()) {
-        logLine("known lease for robot: " + std::to_string(robotId));
+        logLine("known lease for robot: " + std::to_string(robotId) +
+                " terminated=" + std::to_string(knownLease.terminated));
         logLine(toString(knownLease.lease)); 
     }
 
@@ -618,6 +612,19 @@ void Robot::setSensorInput(std::vector<SensorData> input) {
     for (const SensorData& sd : input) {
         sensorInput.insert({sd.loc, sd}); 
     }
+}
+
+void Robot::prepareLeaseTermMsg(int leaseId) {
+    robotnet::RobotMessage msg;
+    msg.set_sender_id(id);
+    msg.set_recipient_id(-1);
+    incMessageId();
+    msg.set_message_id(messageId);
+    msg.set_timestamp(localClock);
+    robotnet::LeaseTermination* lease_term = msg.mutable_lease_term();
+    lease_term->set_lease_id(leaseId); 
+    ResendMessage resendMsg = {msg, RESEND_COUNT};
+    addResendMsg(msg.message_id(), resendMsg);
 }
 
 // Class SetBlackboard_
@@ -856,6 +863,37 @@ BT::NodeStatus HaveCurrentLease::tick() {
     return BT::NodeStatus::SUCCESS;
 }
 
+// Class IsEnoughLeaseTimeRemaining
+BT::NodeStatus IsEnoughLeaseTimeRemaining::tick() {
+    auto robotRes = getInput<Robot*>("robot");
+    if (!robotRes) {
+        return BT::NodeStatus::FAILURE;
+    }
+
+    Robot* robot = robotRes.value();
+    if (robot == nullptr) {
+        return BT::NodeStatus::FAILURE;
+    }
+
+    Lease* lease = robot->getCurrLease();
+    if (lease == nullptr) {
+        return BT::NodeStatus::FAILURE;
+    }
+    // Estimate of how many ticks it will take to to go to the payload,
+    // load it, drop it off, and come back (with margin built in)
+    int totalTripTicks = 
+        (lease->positions.size() - 1) * ACTION_TICKS // Move & Carry
+        + ACTION_TICKS // LOAD
+        + ROBOT_FAILURE_MARGIN_TICKS; // Margin
+        
+    if (totalTripTicks < lease->timeLeft) {
+        return BT::NodeStatus::SUCCESS;
+    } else {
+        std::cout << "Not enough time left on lease!" << std::endl;
+        return BT::NodeStatus::FAILURE;
+    }
+}
+
 // Class BeginLeaseAcquisition
 BT::NodeStatus BeginLeaseAcquisition::tick() {
     auto robotRes = getInput<Robot*>("robot");
@@ -882,6 +920,12 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
         for (const Position& pos : knownLease.lease.positions) {
             unavailablePositions.insert(pos);
         }
+    }
+    for (const Position& pos : robot->getOtherRobotBasePositions()) {
+        unavailablePositions.insert(pos);
+    }
+    for (const Position& pos : robot->getTerrain()) {
+        unavailablePositions.insert(pos);
     }
     std::unordered_set<Position> availablePositions;
     for (int row = 0; row < robot->getMapSize(); row++) {
@@ -1314,8 +1358,8 @@ BT::NodeStatus AssignIdleTask::tick() {
     return BT::NodeStatus::SUCCESS;
 }
 
-// Class TerminateLease
-BT::NodeStatus TerminateLease::tick() {
+// Class TerminateCurrLease
+BT::NodeStatus TerminateCurrLease::tick() {
     auto robotRes = getInput<Robot*>("robot");
     if (!robotRes) {
         return BT::NodeStatus::FAILURE;
@@ -1325,21 +1369,11 @@ BT::NodeStatus TerminateLease::tick() {
     if (robot == nullptr) {
         return BT::NodeStatus::FAILURE;
     }
-
     Lease* currLease = robot->getCurrLease();
     if (currLease == nullptr) {
         return BT::NodeStatus::FAILURE;
     }
-    robotnet::RobotMessage msg;
-    msg.set_sender_id(robot->getId());
-    msg.set_recipient_id(-1);
-    robot->incMessageId();
-    msg.set_message_id(robot->getMessageId());
-    msg.set_timestamp(robot->getLocalClock());
-    robotnet::LeaseTermination* lease_term = msg.mutable_lease_term();
-    lease_term->set_lease_id(currLease->id); 
-    ResendMessage resendMsg = {msg, 3};
-    robot->addResendMsg(msg.message_id(), resendMsg);
+    robot->prepareLeaseTermMsg(currLease->id);
     robot->clearCurrLease();
     robot->removeKnownLease(robot->getId());
     return BT::NodeStatus::SUCCESS;

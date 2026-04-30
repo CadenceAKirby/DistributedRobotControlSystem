@@ -37,10 +37,9 @@ Original design: robots start with personal area that only they can operate in. 
 
 Original design: robots greedily take leases that minimize total trip distance. Problem, this leads to lots of blocking. Solution: robots can be content with moving payload at least halfway. Future improvement: consider leases that explicitly minimize blocking. 
 
-Design decision: terminate lease message or just try to acquire a new lease and let other robots deduce that the previous lease has been terminated. Will implement first option due to lease staging so robots can clear leases right away. 
+Design decision: terminate lease message or just try to acquire a new lease and let other robots deduce that the previous lease has been terminated. Decided to explicitly terminate lease. 
+Problem with second approach: Say robot A is done with lease 1 and tries to acquire lease 2, which would let robot B know that 1 is done. However, B may not ack for 2 because it contradicts with 1. Therefore, B won't find out that 1 is done until it times out. 
 
 TODO: need to process lease requests in certain order (if we have two conflicting leases which 
 one should get the affirmative ack?)
 TODO: replace runtime errors with more lively behavior
-TODO: When we acquire lease make sure we actually have enough time to do our mission. 
-TODO: modify known lease message schema to communicate about terminated leases

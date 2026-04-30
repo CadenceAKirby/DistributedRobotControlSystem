@@ -11,6 +11,8 @@ class Robot {
     const int id; 
     const int numRobots;
     const int mapSize;
+    const std::vector<Position> otherRobotBasePositions; 
+    const std::vector<Position> terrain; 
     Position pos; 
     const Position basePos;
     std::unordered_map<int, PayloadState> payloads;
@@ -35,7 +37,8 @@ class Robot {
 
 public:
     
-    Robot(int id, int numRobots, int mapSize, Position pos, const sf::Color& color,
+    Robot(int id, int numRobots, std::vector<Position>& otherRobotBasePositions, 
+        std::vector<Position> terrain, int mapSize, Position pos, const sf::Color& color,
           std::unordered_map<int, PayloadState>& payloadStates);
 
     void moveTo(Position newPos) {pos = newPos;}
@@ -62,6 +65,8 @@ public:
     const std::vector<robotnet::RobotMessage>& getOutbox() const {
         return outbox; 
     }
+    const std::vector<Position>& getOtherRobotBasePositions() {return otherRobotBasePositions;} 
+    const std::vector<Position>& getTerrain() const {return terrain;}
     void incGlobalTickCount() {globalTickCount++;}
     int getGlobalTickCount() const {return globalTickCount;}
     bool inboxEmpty() {return inbox.empty();}
@@ -125,6 +130,7 @@ public:
     void tickMovePosIdx(int dir);
     void adjustKnownLeaseTimers();
     int getInboxSize() {return inbox.size();}
+    void prepareLeaseTermMsg(int leaseId);
     void addResendMsg(int msgId, ResendMessage resendMsg) {
         msgId2ResendMsg[msgId] = resendMsg; 
     }
@@ -135,7 +141,7 @@ public:
     void preparePayloadPosMessages();
 
     // Returns true if this robot thinks that all payloads have been moved to
-    // their correct position
+    // their correct position and this robot is at its base position. 
     bool missionAccomplished();
 };
 
@@ -283,6 +289,18 @@ public:
 class HaveCurrentLease : public BT::ConditionNode {
 public:
     HaveCurrentLease(const std::string& name, const BT::NodeConfig& config)
+        : BT::ConditionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class IsEnoughLeaseTimeRemaining : public BT::ConditionNode {
+public:
+    IsEnoughLeaseTimeRemaining(const std::string& name, const BT::NodeConfig& config)
         : BT::ConditionNode(name, config) {}
 
     static BT::PortsList providedPorts() {
@@ -442,9 +460,9 @@ public:
     BT::NodeStatus tick() override;
 };
 
-class TerminateLease : public BT::SyncActionNode {
+class TerminateCurrLease : public BT::SyncActionNode {
 public:
-    TerminateLease(const std::string& name, const BT::NodeConfig& config)
+    TerminateCurrLease(const std::string& name, const BT::NodeConfig& config)
         : BT::SyncActionNode(name, config) {}
 
     static BT::PortsList providedPorts() {

@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <chrono>
 #include <optional>
+#include <random>
 #include <string>
 #include <thread>
 #include <stdexcept>
@@ -16,9 +17,39 @@
 
 static const int MAX_ROBOTS = 8; 
 static const auto SLEEP_TIME = std::chrono::milliseconds(100);
-static const float MSG_DROP_RATE = 0.25; 
+static const double DEFAULT_MSG_DROP_RATE = 0.25;
+static const double DEFAULT_MSG_DUPLICATE_RATE = 0.25;
+static const double DEFAULT_MSG_REORDER_RATE = 0.8;
+static const double DEFAULT_MSG_DELAY_RATE = 0.4;
+static const int DEFAULT_MSG_BASE_DELAY_TICKS = 1;
+static const int DEFAULT_MSG_MIN_EXTRA_DELAY_TICKS = 1;
+static const int DEFAULT_MSG_MAX_EXTRA_DELAY_TICKS = 7;
+static const unsigned int DEFAULT_NETWORK_SEED = 12345;
 
 namespace {
+
+struct NetworkConfig {
+    double dropRate;
+    double duplicateRate;
+    double reorderRate;
+    double delayRate;
+    int baseDelayTicks;
+    int minExtraDelayTicks;
+    int maxExtraDelayTicks;
+    unsigned int seed;
+};
+
+struct ScheduledMessage {
+    int deliverTick;
+    int sequenceNumber;
+    int recipientId;
+    robotnet::RobotMessage msg;
+};
+
+bool isPositionInBounds(const Position& pos, int rows, int cols) {
+    return pos.row >= 0 && pos.row < rows &&
+           pos.col >= 0 && pos.col < cols;
+}
 
 std::vector<Position> collectRobotPositions(const std::vector<Robot>& robots) {
     std::vector<Position> positions;
@@ -156,13 +187,25 @@ bool segmentsIntersect(const Position& startA, const Position& endA,
 }
 
 void checkGameState(const std::vector<Position>& previousPositions,
-                    const std::vector<Robot>& robots) {
+                    const std::vector<Robot>& robots,
+                    const std::vector<Position>& terrain) {
     if (previousPositions.size() != robots.size()) {
         throw std::runtime_error("Game state check failed: robot count changed during loop");
     }
 
     for (std::size_t i = 0; i < robots.size(); ++i) {
         const Position currentI = robots[i].getPos();
+        for (const Position& terrainPos : terrain) {
+            if (isOnSegment(previousPositions[i], terrainPos, currentI)) {
+                throw std::runtime_error(
+                    "Robot terrain collision: robot " +
+                    std::to_string(robots[i].getId()) +
+                    " crossed terrain at (" +
+                    std::to_string(terrainPos.row) + "," +
+                    std::to_string(terrainPos.col) + ")");
+            }
+        }
+
         for (std::size_t j = i + 1; j < robots.size(); ++j) {
             const Position currentJ = robots[j].getPos();
 
@@ -185,33 +228,209 @@ void validateRobotIdsMatchIndices(const std::vector<Robot>& robots) {
     }
 }
 
-void sendOneMsg(robotnet::RobotMessage msg, std::vector<Robot>& robots, 
-                int recipientId) {
-    robots[recipientId].addToInbox(msg);
+template <typename T>
+T readOptionalConfigValue(const YAML::Node& node, const std::string& key, T defaultValue) {
+    if (!node || !node[key]) {
+        return defaultValue;
+    }
+    return node[key].as<T>();
 }
 
-void massSendMsg(robotnet::RobotMessage msg, std::vector<Robot>& robots, int senderId) {
-    for (Robot& recipient : robots) {
-        // Don't send to self
-        if (recipient.getId() != senderId) {
-            recipient.addToInbox(msg); 
-        }
+void validateRate(const std::string& name, double rate) {
+    if (rate < 0.0 || rate > 1.0) {
+        throw std::runtime_error(name + " must be between 0.0 and 1.0");
     }
 }
 
-// void sendMsg(robotnet::RobotMessage msg, std::vector<Robot>& robots, 
-//             int recipientId, int senderId) {
-//     if (recipientId == -1) {
-//         for (Robot& recipient : robots) {
-//             // Don't send to self
-//             if (recipient.getId() != senderId) {
-//                 recipient.addToInbox(msg); 
-//             }
-//         }
-//     } else {
-//         robots[recipientId].addToInbox(msg);
-//     }
-// }
+NetworkConfig loadNetworkConfig(const YAML::Node& mission) {
+    const YAML::Node networkNode = mission["network"];
+    NetworkConfig config {
+        readOptionalConfigValue(networkNode, "dropRate", DEFAULT_MSG_DROP_RATE),
+        readOptionalConfigValue(networkNode, "duplicateRate", DEFAULT_MSG_DUPLICATE_RATE),
+        readOptionalConfigValue(networkNode, "reorderRate", DEFAULT_MSG_REORDER_RATE),
+        readOptionalConfigValue(networkNode, "delayRate", DEFAULT_MSG_DELAY_RATE),
+        readOptionalConfigValue(networkNode, "baseDelayTicks", DEFAULT_MSG_BASE_DELAY_TICKS),
+        readOptionalConfigValue(networkNode, "minExtraDelayTicks", DEFAULT_MSG_MIN_EXTRA_DELAY_TICKS),
+        readOptionalConfigValue(networkNode, "maxExtraDelayTicks", DEFAULT_MSG_MAX_EXTRA_DELAY_TICKS),
+        readOptionalConfigValue(networkNode, "seed", DEFAULT_NETWORK_SEED)
+    };
+
+    validateRate("network.dropRate", config.dropRate);
+    validateRate("network.duplicateRate", config.duplicateRate);
+    validateRate("network.reorderRate", config.reorderRate);
+    validateRate("network.delayRate", config.delayRate);
+
+    if (config.baseDelayTicks < 1) {
+        throw std::runtime_error("network.baseDelayTicks must be at least 1");
+    }
+    if (config.minExtraDelayTicks < 0) {
+        throw std::runtime_error("network.minExtraDelayTicks must be non-negative");
+    }
+    if (config.maxExtraDelayTicks < config.minExtraDelayTicks) {
+        throw std::runtime_error(
+            "network.maxExtraDelayTicks must be greater than or equal to minExtraDelayTicks");
+    }
+
+    return config;
+}
+
+bool randomEvent(double rate, std::mt19937& rng) {
+    if (rate <= 0.0) {
+        return false;
+    }
+    if (rate >= 1.0) {
+        return true;
+    }
+
+    std::bernoulli_distribution distribution(rate);
+    return distribution(rng);
+}
+
+int sampleDelayTicks(const NetworkConfig& config, std::mt19937& rng) {
+    int delayTicks = config.baseDelayTicks;
+    if (randomEvent(config.delayRate, rng)) {
+        std::uniform_int_distribution<int> delayDistribution(
+            config.minExtraDelayTicks,
+            config.maxExtraDelayTicks);
+        delayTicks += delayDistribution(rng);
+    }
+    return delayTicks;
+}
+
+void scheduleMessageInstance(
+    std::vector<ScheduledMessage>& network,
+    const robotnet::RobotMessage& msg,
+    int recipientId,
+    int currentTick,
+    const NetworkConfig& config,
+    std::mt19937& rng,
+    int& nextSequenceNumber) {
+    network.push_back(ScheduledMessage{
+        currentTick + sampleDelayTicks(config, rng),
+        nextSequenceNumber++,
+        recipientId,
+        msg
+    });
+}
+
+void scheduleMessageWithFaults(
+    std::vector<ScheduledMessage>& network,
+    const robotnet::RobotMessage& msg,
+    int recipientId,
+    int currentTick,
+    const NetworkConfig& config,
+    std::mt19937& rng,
+    int& nextSequenceNumber) {
+    if (randomEvent(config.dropRate, rng)) {
+        logLine("network dropped msg_id=" + std::to_string(msg.message_id()) +
+                " from=" + std::to_string(msg.sender_id()) +
+                " to=" + std::to_string(recipientId));
+        return;
+    }
+
+    scheduleMessageInstance(
+        network, msg, recipientId, currentTick, config, rng, nextSequenceNumber);
+
+    if (randomEvent(config.duplicateRate, rng)) {
+        scheduleMessageInstance(
+            network, msg, recipientId, currentTick, config, rng, nextSequenceNumber);
+        logLine("network duplicated msg_id=" + std::to_string(msg.message_id()) +
+                " from=" + std::to_string(msg.sender_id()) +
+                " to=" + std::to_string(recipientId));
+    }
+}
+
+void enqueueOutboxMessages(
+    std::vector<ScheduledMessage>& network,
+    std::vector<Robot>& robots,
+    int currentTick,
+    const NetworkConfig& config,
+    std::mt19937& rng,
+    int& nextSequenceNumber) {
+    for (Robot& robot : robots) {
+        for (const robotnet::RobotMessage& msg : robot.getOutbox()) {
+            const int recipientId = msg.recipient_id();
+            if (recipientId == -1) {
+                for (const Robot& recipient : robots) {
+                    if (recipient.getId() != robot.getId()) {
+                        scheduleMessageWithFaults(
+                            network,
+                            msg,
+                            recipient.getId(),
+                            currentTick,
+                            config,
+                            rng,
+                            nextSequenceNumber);
+                    }
+                }
+            } else {
+                if (recipientId < 0 ||
+                    recipientId >= static_cast<int>(robots.size())) {
+                    throw std::runtime_error("Message recipient id is out of range");
+                }
+                scheduleMessageWithFaults(
+                    network,
+                    msg,
+                    recipientId,
+                    currentTick,
+                    config,
+                    rng,
+                    nextSequenceNumber);
+            }
+        }
+        robot.clearOutbox();
+    }
+}
+
+void deliverDueMessages(
+    std::vector<ScheduledMessage>& network,
+    std::vector<Robot>& robots,
+    int currentTick,
+    const NetworkConfig& config,
+    std::mt19937& rng) {
+    std::vector<ScheduledMessage> dueMessages;
+    std::vector<ScheduledMessage> pendingMessages;
+    dueMessages.reserve(network.size());
+    pendingMessages.reserve(network.size());
+
+    for (const ScheduledMessage& scheduledMessage : network) {
+        if (scheduledMessage.deliverTick <= currentTick) {
+            dueMessages.push_back(scheduledMessage);
+        } else {
+            pendingMessages.push_back(scheduledMessage);
+        }
+    }
+
+    network = std::move(pendingMessages);
+
+    if (dueMessages.empty()) {
+        return;
+    }
+
+    std::stable_sort(
+        dueMessages.begin(),
+        dueMessages.end(),
+        [](const ScheduledMessage& lhs, const ScheduledMessage& rhs) {
+            if (lhs.deliverTick != rhs.deliverTick) {
+                return lhs.deliverTick < rhs.deliverTick;
+            }
+            return lhs.sequenceNumber < rhs.sequenceNumber;
+        });
+
+    if (randomEvent(config.reorderRate, rng)) {
+        std::shuffle(dueMessages.begin(), dueMessages.end(), rng);
+        logLine("network reordered " + std::to_string(dueMessages.size()) +
+                " due messages");
+    }
+
+    for (const ScheduledMessage& scheduledMessage : dueMessages) {
+        if (scheduledMessage.recipientId < 0 ||
+            scheduledMessage.recipientId >= static_cast<int>(robots.size())) {
+            throw std::runtime_error("Scheduled message recipient id is out of range");
+        }
+        robots[scheduledMessage.recipientId].addToInbox(scheduledMessage.msg);
+    }
+}
 
 std::string getMissionPathFromArgs(int argc, char* argv[]) {
     if (argc == 1) {
@@ -239,6 +458,15 @@ int main(int argc, char* argv[]) {
     const std::string missionPath = getMissionPathFromArgs(argc, argv);
     logLine("loading mission file " + missionPath);
     YAML::Node mission = YAML::LoadFile(missionPath);
+    const NetworkConfig networkConfig = loadNetworkConfig(mission);
+    logLine("network config dropRate=" + std::to_string(networkConfig.dropRate) +
+            " duplicateRate=" + std::to_string(networkConfig.duplicateRate) +
+            " reorderRate=" + std::to_string(networkConfig.reorderRate) +
+            " delayRate=" + std::to_string(networkConfig.delayRate) +
+            " baseDelayTicks=" + std::to_string(networkConfig.baseDelayTicks) +
+            " minExtraDelayTicks=" + std::to_string(networkConfig.minExtraDelayTicks) +
+            " maxExtraDelayTicks=" + std::to_string(networkConfig.maxExtraDelayTicks) +
+            " seed=" + std::to_string(networkConfig.seed));
     int rows = mission["grid"]["rows"].as<int>();
     int cols = mission["grid"]["cols"].as<int>();
     const int mapSize = rows;
@@ -251,6 +479,24 @@ int main(int argc, char* argv[]) {
     window.setFramerateLimit(60);
 
     GridWorld world(rows, cols, cellSize);
+
+    std::vector<Position> terrain;
+    if (mission["terrain"]) {
+        terrain.reserve(mission["terrain"].size());
+        for (const auto& terrainData : mission["terrain"]) {
+            Position terrainPos {
+                terrainData["row"].as<int>(),
+                terrainData["col"].as<int>()
+            };
+            if (!isPositionInBounds(terrainPos, rows, cols)) {
+                throw std::runtime_error(
+                    "Terrain position is outside the grid: (" +
+                    std::to_string(terrainPos.row) + "," +
+                    std::to_string(terrainPos.col) + ")");
+            }
+            terrain.push_back(terrainPos);
+        }
+    }
 
     std::vector<PayloadState> payloadStates;
     payloadStates.reserve(mission["payloads"].size());
@@ -292,20 +538,48 @@ int main(int argc, char* argv[]) {
     robots.reserve(MAX_ROBOTS);
     trees.reserve(MAX_ROBOTS);
     const int numRobots = static_cast<int>(mission["robots"].size());
+    std::vector<Position> robotBasePositions;
+    robotBasePositions.reserve(numRobots);
+    for (std::size_t i = 0; i < mission["robots"].size(); i++) {
+        const auto& robotData = mission["robots"][i];
+        robotBasePositions.push_back({
+            robotData["start"]["row"].as<int>(),
+            robotData["start"]["col"].as<int>()
+        });
+    }
     for (std::size_t i = 0; i < mission["robots"].size(); i++) {
         const auto& robotData = mission["robots"][i];
         int id = robotData["id"].as<int>();
-        int startRow = robotData["start"]["row"].as<int>();
-        int startCol = robotData["start"]["col"].as<int>();
-        Robot robot = Robot(id, numRobots, mapSize, {startRow, startCol}, colors[i], payloads);
+        Position startPos = robotBasePositions[i];
+        std::vector<Position> otherRobotBasePositions;
+        otherRobotBasePositions.reserve(numRobots - 1);
+        for (std::size_t j = 0; j < robotBasePositions.size(); j++) {
+            if (j != i) {
+                otherRobotBasePositions.push_back(robotBasePositions[j]);
+            }
+        }
+        Robot robot = Robot(
+            id,
+            numRobots,
+            otherRobotBasePositions,
+            terrain,
+            mapSize,
+            startPos,
+            colors[i],
+            payloads);
         robots.push_back(robot);
-        BT::Tree tree = createRobotBT(robots.back(), {startRow, startCol});
+        BT::Tree tree = createRobotBT(robots.back(), startPos);
         trees.push_back(std::move(tree));
     }
     validateRobotIdsMatchIndices(robots);
     int simulationTick = 0;
+    int nextNetworkSequenceNumber = 0;
+    std::mt19937 networkRng(networkConfig.seed);
+    std::vector<ScheduledMessage> network;
 
-    while (window.isOpen()) {
+    bool missionComplete = false; 
+
+    while (window.isOpen() || !missionComplete) {
         sf::Event event;
         while (window.pollEvent(event)) {
             if (event.type == sf::Event::Closed) {
@@ -314,6 +588,12 @@ int main(int argc, char* argv[]) {
         }
 
         logLine("tick " + std::to_string(simulationTick));
+        deliverDueMessages(
+            network,
+            robots,
+            simulationTick,
+            networkConfig,
+            networkRng);
         const std::vector<Position> previousPositions = collectRobotPositions(robots);
         robotPayloadSensorUpdate(robots, payloadStates);
         for (PayloadState& payloadState : payloadStates) {
@@ -323,17 +603,22 @@ int main(int argc, char* argv[]) {
         for (auto& tree : trees) {
             tree.tickOnce();
         }
+
+        missionComplete = true; 
         for (Robot& robot : robots) {
-            for (robotnet::RobotMessage msg : robot.getOutbox()) {
-                int recipientId = msg.recipient_id();
-                if (recipientId == -1) {
-                    massSendMsg(msg, robots, robot.getId());
-                } else {
-                    sendOneMsg(msg, robots, recipientId);
-                }
+            if (!robot.missionAccomplished()) {
+                missionComplete = false;
+                break; 
             }
-            robot.clearOutbox(); 
         }
+
+        enqueueOutboxMessages(
+            network,
+            robots,
+            simulationTick,
+            networkConfig,
+            networkRng,
+            nextNetworkSequenceNumber);
         reconcilePayloadStatesFromRobots(payloadStates, robots);
 
         for (Robot& robot : robots) {
@@ -356,6 +641,19 @@ int main(int argc, char* argv[]) {
 
         window.clear(sf::Color::Black);
         world.draw(window);
+
+        for (const Position& terrainPos : terrain) {
+            sf::RectangleShape terrainShape(
+                sf::Vector2f(world.getCellSize(), world.getCellSize())
+            );
+            terrainShape.setFillColor(sf::Color(120, 120, 120));
+            terrainShape.setOutlineThickness(1.0f);
+            terrainShape.setOutlineColor(sf::Color(80, 80, 80));
+            terrainShape.setPosition(
+                terrainPos.col * world.getCellSize(),
+                terrainPos.row * world.getCellSize());
+            window.draw(terrainShape);
+        }
 
         for (const Robot& robot : robots) {
             sf::RectangleShape baseShape(
@@ -393,7 +691,7 @@ int main(int argc, char* argv[]) {
         }
 
         window.display();
-        checkGameState(previousPositions, robots);
+        checkGameState(previousPositions, robots, terrain);
         simulationTick++;
         std::this_thread::sleep_for(SLEEP_TIME);
     }

@@ -27,13 +27,7 @@ robots:
     start:
       row: 10
       col: 10
-
-sharedBounds:
-  - minRow: 4
-    maxRow: 7
-    minCol: 4
-    maxCol: 7
-
+      
 payloads:
   - id: 0
     start:

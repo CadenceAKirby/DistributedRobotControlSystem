@@ -12,9 +12,9 @@ float computePythDist(Position p1, Position p2) {
 
 double calculateLeaseTime(const std::vector<Position>& positions) {
 
-    int moveTime = static_cast<double>(positions.size()) * ACTION_TICKS;
+    int moveAndCarryTime = static_cast<double>(positions.size()) * ACTION_TICKS;
     double loadTime = ACTION_TICKS;
-    double baseTime = moveTime + loadTime + NETWORK_MARGIN_TICKS + ROBOT_FAILURE_MARGIN_TICKS;
+    double baseTime = 2 * moveAndCarryTime + loadTime + NETWORK_MARGIN_TICKS + ROBOT_FAILURE_MARGIN_TICKS;
     return baseTime + baseTime * WORST_CASE_CLOCK_DRIFT_DELTA;
 }
 
