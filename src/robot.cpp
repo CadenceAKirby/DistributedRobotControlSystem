@@ -451,9 +451,6 @@ void Robot::adjustKnownLeaseTimers() {
 }
 
 void Robot::addToKnownLeases(int senderId, const KnownLease& knownLease) {
-    if (senderId == id) {
-        std::cout << "Overwriting my known lease!" << std::endl; 
-    }
     knownLeases.erase(senderId);
     knownLeases.emplace(senderId, knownLease); 
 }
@@ -889,7 +886,7 @@ BT::NodeStatus IsEnoughLeaseTimeRemaining::tick() {
     if (totalTripTicks < lease->timeLeft) {
         return BT::NodeStatus::SUCCESS;
     } else {
-        std::cout << "Not enough time left on lease!" << std::endl;
+        // TODO: shut down robot here
         return BT::NodeStatus::FAILURE;
     }
 }
@@ -953,7 +950,7 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
             availablePositions.end()) {
             continue; 
         }
-        // c.) Its preceding layer is already in place
+        // c.) Its preceding layer is already in place at the goal location
         if (payloadState.payload.goalLayer > 1) {
             bool precedingLayerInPlace = false;
             const int requiredLayer = payloadState.payload.goalLayer - 1;
@@ -975,6 +972,21 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
             if (!precedingLayerInPlace) {
                 continue;
             }
+        }
+
+        // d.) Payload is on the top at its current location
+        bool top = true; 
+        for (const auto& [otherId, otherPayloadState] : robot->getPayloads()) {
+            if (otherId == id) {
+                continue;
+            }
+            if (otherPayloadState.payload.currLayer > payloadState.payload.currLayer) {
+                top = false;
+                break;
+            }
+        }
+        if (!top) {
+            continue; 
         }
 
         payloadCandidates.insert({id, payloadState.payload});
@@ -1072,6 +1084,8 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
     if (selectedCandidate.has_value()) {
         const Payload bestPayload = payloadCandidates.at(selectedCandidate->payloadId);
         std::vector<Position> path = selectedCandidate->pathToPayload;
+        // if payload is in right position but wrong layer modify the path to move the pay
+        // payload one square
         path.insert(
             path.end(),
             selectedCandidate->deliveryPath.begin() + 1,

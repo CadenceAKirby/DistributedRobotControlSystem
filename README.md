@@ -43,3 +43,8 @@ Problem with second approach: Say robot A is done with lease 1 and tries to acqu
 TODO: need to process lease requests in certain order (if we have two conflicting leases which 
 one should get the affirmative ack?)
 TODO: replace runtime errors with more lively behavior
+TODO: payload starts out at right position wrong layer
+TODO: payloads start stacked out of order (we need to unload from top down)
+TODO: when we load we need to make sure we are loading from the top 
+
+Bug: if payload starts at wrong layer but right position we need to move it off of that position temporarily. 

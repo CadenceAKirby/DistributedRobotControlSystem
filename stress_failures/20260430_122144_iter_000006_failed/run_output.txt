@@ -1,0 +1,13 @@
+status: failed
+return_code: -6
+window_closed: False
+
+--- stdout ---
+
+--- stderr ---
+MESA: error: ZINK: failed to choose pdev
+glx: failed to create drisw screen
+Setting vertical sync not supported
+terminate called after throwing an instance of 'BT::NodeExecutionError'
+  what():  Exception in node 'IsNextPosOpenForCarry::44' [IsNextPosOpenForCarry]: Next carry position does not exist in lease positions
+

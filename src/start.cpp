@@ -23,7 +23,7 @@ static const double DEFAULT_MSG_REORDER_RATE = 0.8;
 static const double DEFAULT_MSG_DELAY_RATE = 0.4;
 static const int DEFAULT_MSG_BASE_DELAY_TICKS = 1;
 static const int DEFAULT_MSG_MIN_EXTRA_DELAY_TICKS = 1;
-static const int DEFAULT_MSG_MAX_EXTRA_DELAY_TICKS = 7;
+static const int DEFAULT_MSG_MAX_EXTRA_DELAY_TICKS = 25;
 static const unsigned int DEFAULT_NETWORK_SEED = 12345;
 
 namespace {
@@ -44,6 +44,11 @@ struct ScheduledMessage {
     int sequenceNumber;
     int recipientId;
     robotnet::RobotMessage msg;
+};
+
+struct RuntimeConfig {
+    std::string missionPath;
+    bool sleepBetweenTicks;
 };
 
 bool isPositionInBounds(const Position& pos, int rows, int cols) {
@@ -432,22 +437,34 @@ void deliverDueMessages(
     }
 }
 
-std::string getMissionPathFromArgs(int argc, char* argv[]) {
-    if (argc == 1) {
-        return "src/mission.yaml";
+RuntimeConfig getRuntimeConfigFromArgs(int argc, char* argv[]) {
+    RuntimeConfig config{"src/mission.yaml", true};
+    std::optional<std::string> missionNumber;
+
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg == "--no-sleep") {
+            config.sleepBetweenTicks = false;
+            continue;
+        }
+
+        if (arg.empty() ||
+            arg.find_first_not_of("0123456789") != std::string::npos) {
+            throw std::runtime_error("Usage: ./sandbox [mission_number] [--no-sleep]");
+        }
+
+        if (missionNumber.has_value()) {
+            throw std::runtime_error("Usage: ./sandbox [mission_number] [--no-sleep]");
+        }
+
+        missionNumber = arg;
     }
 
-    if (argc != 2) {
-        throw std::runtime_error("Usage: ./sandbox [mission_number]");
+    if (missionNumber.has_value()) {
+        config.missionPath = "src/mission" + missionNumber.value() + ".yaml";
     }
 
-    const std::string missionNumber = argv[1];
-    if (missionNumber.empty() ||
-        missionNumber.find_first_not_of("0123456789") != std::string::npos) {
-        throw std::runtime_error("Mission argument must be a number");
-    }
-
-    return "src/mission" + missionNumber + ".yaml";
+    return config;
 }
 
 }  // namespace
@@ -455,8 +472,11 @@ std::string getMissionPathFromArgs(int argc, char* argv[]) {
 int main(int argc, char* argv[]) {
     initLogFile("simulation.log");
     logLine("simulation start");
-    const std::string missionPath = getMissionPathFromArgs(argc, argv);
+    const RuntimeConfig runtimeConfig = getRuntimeConfigFromArgs(argc, argv);
+    const std::string missionPath = runtimeConfig.missionPath;
     logLine("loading mission file " + missionPath);
+    logLine(std::string("sleep between ticks=") +
+            (runtimeConfig.sleepBetweenTicks ? "true" : "false"));
     YAML::Node mission = YAML::LoadFile(missionPath);
     const NetworkConfig networkConfig = loadNetworkConfig(mission);
     logLine("network config dropRate=" + std::to_string(networkConfig.dropRate) +
@@ -579,7 +599,7 @@ int main(int argc, char* argv[]) {
 
     bool missionComplete = false; 
 
-    while (window.isOpen() || !missionComplete) {
+    while (window.isOpen() && !missionComplete) {
         sf::Event event;
         while (window.pollEvent(event)) {
             if (event.type == sf::Event::Closed) {
@@ -693,7 +713,9 @@ int main(int argc, char* argv[]) {
         window.display();
         checkGameState(previousPositions, robots, terrain);
         simulationTick++;
-        std::this_thread::sleep_for(SLEEP_TIME);
+        if (runtimeConfig.sleepBetweenTicks) {
+            std::this_thread::sleep_for(SLEEP_TIME);
+        }
     }
 
     return 0;
