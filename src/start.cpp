@@ -1,6 +1,8 @@
 #include <SFML/Graphics.hpp>
 #include <algorithm>
 #include <chrono>
+#include <filesystem>
+#include <iostream>
 #include <optional>
 #include <random>
 #include <string>
@@ -49,7 +51,52 @@ struct ScheduledMessage {
 struct RuntimeConfig {
     std::string missionPath;
     bool sleepBetweenTicks;
+    bool showHelp;
 };
+
+constexpr const char* SANDBOX_USAGE =
+    "Usage: ./sandbox [mission_number] [--no-sleep] [--stress-failure] [--help]";
+
+void printSandboxHelp(std::ostream& out) {
+    out << SANDBOX_USAGE << "\n\n"
+        << "Arguments:\n"
+        << "  mission_number     Load src/mission<N>.yaml. Defaults to src/mission.yaml.\n\n"
+        << "Options:\n"
+        << "  --no-sleep         Do not sleep between tree ticks. Useful for stress testing.\n"
+        << "  --stress-failure   Load the newest stress_failures/*/mission.yaml file.\n"
+        << "  -h, -help, --help  Show this help text and exit.\n";
+}
+
+std::string findLatestStressFailureMissionPath() {
+    const std::filesystem::path stressFailuresDir{"stress_failures"};
+    if (!std::filesystem::exists(stressFailuresDir)) {
+        throw std::runtime_error("stress_failures directory does not exist");
+    }
+
+    std::optional<std::filesystem::path> latestMissionPath;
+    for (const std::filesystem::directory_entry& entry :
+         std::filesystem::directory_iterator(stressFailuresDir)) {
+        if (!entry.is_directory()) {
+            continue;
+        }
+
+        const std::filesystem::path missionPath = entry.path() / "mission.yaml";
+        if (!std::filesystem::exists(missionPath)) {
+            continue;
+        }
+
+        if (!latestMissionPath.has_value() ||
+            missionPath.string() > latestMissionPath->string()) {
+            latestMissionPath = missionPath;
+        }
+    }
+
+    if (!latestMissionPath.has_value()) {
+        throw std::runtime_error("No stress failure mission found");
+    }
+
+    return latestMissionPath->string();
+}
 
 bool isPositionInBounds(const Position& pos, int rows, int cols) {
     return pos.row >= 0 && pos.row < rows &&
@@ -100,6 +147,60 @@ void reconcilePayloadStatesFromRobots(std::vector<PayloadState>& payloadStates,
     }
 }
 
+const PayloadState* findPayloadStateById(
+    const std::vector<PayloadState>& payloadStates,
+    int payloadId) {
+    const auto it = std::find_if(
+        payloadStates.begin(),
+        payloadStates.end(),
+        [&](const PayloadState& payloadState) {
+            return payloadState.payload.id == payloadId;
+        });
+    return it == payloadStates.end() ? nullptr : &(*it);
+}
+
+int topLayerAtPosition(const std::vector<PayloadState>& payloadStates,
+                       const Position& position) {
+    int topLayer = -1;
+    for (const PayloadState& payloadState : payloadStates) {
+        if (payloadState.payload.currPos == position) {
+            topLayer = std::max(topLayer, payloadState.payload.currLayer);
+        }
+    }
+    return topLayer;
+}
+
+void crashIfPayloadMovedFromNonTopLayer(
+    const std::vector<PayloadState>& previousPayloadStates,
+    const std::vector<PayloadState>& currentPayloadStates) {
+    for (const PayloadState& currentPayloadState : currentPayloadStates) {
+        const PayloadState* previousPayloadState = findPayloadStateById(
+            previousPayloadStates,
+            currentPayloadState.payload.id);
+        if (previousPayloadState == nullptr ||
+            previousPayloadState->payload.currPos == currentPayloadState.payload.currPos) {
+            continue;
+        }
+
+        const int previousTopLayer = topLayerAtPosition(
+            previousPayloadStates,
+            previousPayloadState->payload.currPos);
+        if (previousPayloadState->payload.currLayer != previousTopLayer) {
+            throw std::runtime_error(
+                "Payload moved from non-top layer: payload_id=" +
+                std::to_string(currentPayloadState.payload.id) +
+                " from=(" +
+                std::to_string(previousPayloadState->payload.currPos.row) +
+                "," +
+                std::to_string(previousPayloadState->payload.currPos.col) +
+                ") layer=" +
+                std::to_string(previousPayloadState->payload.currLayer) +
+                " top_layer=" +
+                std::to_string(previousTopLayer));
+        }
+    }
+}
+
 void syncCarriedPayloadPositions(std::vector<PayloadState>& payloadStates,
                                  const std::vector<Robot>& robots) {
     for (PayloadState& payloadState : payloadStates) {
@@ -118,6 +219,24 @@ void syncCarriedPayloadPositions(std::vector<PayloadState>& payloadStates,
             payloadState.payload.currPos = robotIt->getPos();
         }
     }
+}
+
+bool isMissionCompleteFromWorldState(const std::vector<PayloadState>& payloadStates,
+                                     const std::vector<Robot>& robots) {
+    for (const PayloadState& payloadState : payloadStates) {
+        if (payloadState.payload.currPos != payloadState.payload.goalPos ||
+            payloadState.payload.currLayer != payloadState.payload.goalLayer) {
+            return false;
+        }
+    }
+
+    for (const Robot& robot : robots) {
+        if (robot.getPos() != robot.getBasePos()) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 void robotPayloadSensorUpdate(std::vector<Robot>& robots, 
@@ -438,26 +557,46 @@ void deliverDueMessages(
 }
 
 RuntimeConfig getRuntimeConfigFromArgs(int argc, char* argv[]) {
-    RuntimeConfig config{"src/mission.yaml", true};
+    RuntimeConfig config{"src/mission.yaml", true, false};
     std::optional<std::string> missionNumber;
+    bool useLatestStressFailure = false;
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
+        if (arg == "-h" || arg == "-help" || arg == "--help") {
+            config.showHelp = true;
+            return config;
+        }
+
         if (arg == "--no-sleep") {
             config.sleepBetweenTicks = false;
             continue;
         }
 
+        if (arg == "--stress-failure") {
+            useLatestStressFailure = true;
+            continue;
+        }
+
         if (arg.empty() ||
             arg.find_first_not_of("0123456789") != std::string::npos) {
-            throw std::runtime_error("Usage: ./sandbox [mission_number] [--no-sleep]");
+            throw std::runtime_error(SANDBOX_USAGE);
         }
 
         if (missionNumber.has_value()) {
-            throw std::runtime_error("Usage: ./sandbox [mission_number] [--no-sleep]");
+            throw std::runtime_error(SANDBOX_USAGE);
         }
 
         missionNumber = arg;
+    }
+
+    if (useLatestStressFailure && missionNumber.has_value()) {
+        throw std::runtime_error(SANDBOX_USAGE);
+    }
+
+    if (useLatestStressFailure) {
+        config.missionPath = findLatestStressFailureMissionPath();
+        return config;
     }
 
     if (missionNumber.has_value()) {
@@ -470,9 +609,14 @@ RuntimeConfig getRuntimeConfigFromArgs(int argc, char* argv[]) {
 }  // namespace
 
 int main(int argc, char* argv[]) {
+    const RuntimeConfig runtimeConfig = getRuntimeConfigFromArgs(argc, argv);
+    if (runtimeConfig.showHelp) {
+        printSandboxHelp(std::cout);
+        return 0;
+    }
+
     initLogFile("simulation.log");
     logLine("simulation start");
-    const RuntimeConfig runtimeConfig = getRuntimeConfigFromArgs(argc, argv);
     const std::string missionPath = runtimeConfig.missionPath;
     logLine("loading mission file " + missionPath);
     logLine(std::string("sleep between ticks=") +
@@ -608,6 +752,7 @@ int main(int argc, char* argv[]) {
         }
 
         logLine("tick " + std::to_string(simulationTick));
+        const std::vector<PayloadState> previousPayloadStates = payloadStates;
         deliverDueMessages(
             network,
             robots,
@@ -624,14 +769,6 @@ int main(int argc, char* argv[]) {
             tree.tickOnce();
         }
 
-        missionComplete = true; 
-        for (Robot& robot : robots) {
-            if (!robot.missionAccomplished()) {
-                missionComplete = false;
-                break; 
-            }
-        }
-
         enqueueOutboxMessages(
             network,
             robots,
@@ -640,6 +777,8 @@ int main(int argc, char* argv[]) {
             networkRng,
             nextNetworkSequenceNumber);
         reconcilePayloadStatesFromRobots(payloadStates, robots);
+        crashIfPayloadMovedFromNonTopLayer(previousPayloadStates, payloadStates);
+        missionComplete = isMissionCompleteFromWorldState(payloadStates, robots);
 
         for (Robot& robot : robots) {
             if (!robot.isCarryTask()) {

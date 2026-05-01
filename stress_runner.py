@@ -17,6 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parent
 DEFAULT_MISSION_PATH = REPO_ROOT / "src" / "mission.yaml"
 DEFAULT_LOG_PATH = REPO_ROOT / "simulation.log"
 WINDOW_TITLE = "Robot Sandbox"
+DEFAULT_SEED = 12345
 
 
 @dataclass(frozen=True)
@@ -33,8 +34,8 @@ def parse_args():
     parser.add_argument(
         "--seed",
         type=int,
-        default=int(time.time()),
-        help="seed for the mission generator",
+        default=DEFAULT_SEED,
+        help=f"seed for the mission generator; defaults to {DEFAULT_SEED}",
     )
     parser.add_argument(
         "--timeout",
@@ -117,7 +118,8 @@ def largest_component(size, terrain):
     best = set()
 
     while open_cells:
-        start = open_cells.pop()
+        start = min(open_cells)
+        open_cells.remove(start)
         component = {start}
         queue = deque([start])
 
@@ -130,7 +132,9 @@ def largest_component(size, terrain):
                 component.add(nxt)
                 queue.append(nxt)
 
-        if len(component) > len(best):
+        if len(component) > len(best) or (
+            len(component) == len(best) and sorted(component) < sorted(best)
+        ):
             best = component
 
     return best
@@ -305,7 +309,7 @@ PATTERNS = (
 
 
 def select_spaced_positions(candidates, count, rng, min_distance):
-    candidates = list(candidates)
+    candidates = sorted(candidates)
     rng.shuffle(candidates)
     selected = []
 
@@ -340,12 +344,12 @@ def choose_robot_starts(component, size, robot_count, rng):
 
 def choose_payloads(component, robot_starts, payload_count, stacked_goals, rng):
     unavailable_starts = set(robot_starts)
-    start_candidates = [pos for pos in component if pos not in unavailable_starts]
+    start_candidates = sorted(pos for pos in component if pos not in unavailable_starts)
     payload_starts = select_spaced_positions(start_candidates, payload_count, rng, 1)
 
-    goal_candidates = [
+    goal_candidates = sorted(
         pos for pos in component if pos not in unavailable_starts and pos not in payload_starts
-    ]
+    )
     rng.shuffle(goal_candidates)
 
     goals = []
@@ -404,9 +408,9 @@ def random_network(rng):
     profile = rng.choice(("clean", "mild", "medium", "harsh"))
     profiles = {
         "clean": (0.0, 0.0, 0.0, 0.0),
-        "mild": (0.05, 0.05, 0.20, 0.10),
-        "medium": (0.15, 0.15, 0.50, 0.30),
-        "harsh": (0.30, 0.30, 0.90, 0.60),
+        "mild": (0.10, 0.30, 0.50, 0.10),
+        "medium": (0.25, 0.40, 0.75, 0.40),
+        "harsh": (0.5, 0.5, 0.90, 0.60),
     }
     drop, duplicate, reorder, delay = profiles[profile]
     return {
@@ -417,7 +421,7 @@ def random_network(rng):
         "delayRate": delay,
         "baseDelayTicks": rng.randint(1, 2),
         "minExtraDelayTicks": 1,
-        "maxExtraDelayTicks": rng.randint(4, 10),
+        "maxExtraDelayTicks": rng.randint(4, 25),
         "seed": rng.randrange(1, 2**31),
     }
 

@@ -44,7 +44,13 @@ TODO: need to process lease requests in certain order (if we have two conflictin
 one should get the affirmative ack?)
 TODO: replace runtime errors with more lively behavior
 TODO: payload starts out at right position wrong layer
+ - Right now using sensor data is incorrect because that is sensor data from where
+  - robot starts
 TODO: payloads start stacked out of order (we need to unload from top down)
 TODO: when we load we need to make sure we are loading from the top 
+TODO: when we drop off a carry how is layering resolved
+TODO: make sure start.cpp throws error if we move a payload that has another payload on top of it
+TODO: If the preceding layer for a payload is not there, get as close as possible by tracing the halfway path and finding an empty square to drop it off at. 
+TODO: speedup mass testing by restricting logging and window rendering
 
 Bug: if payload starts at wrong layer but right position we need to move it off of that position temporarily. 

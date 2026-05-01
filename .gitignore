@@ -1,4 +1,7 @@
 sandbox
+bt_factory
 src/BTFactory
 BehaviorTree.CPP/
 BehaviorTree.CPP/build/
+build/
+simulation.log

@@ -59,6 +59,7 @@ struct PathSearchResult {
     int halfwayRemainingDistance = std::numeric_limits<int>::max();
 };
 
+// TODO: make sure end result of halfway endpoint is 
 PathSearchResult buildPathTowardGoal(
     const Position& start,
     const Position& goal,
@@ -935,9 +936,16 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
     }
 
     // 2.) Create set of payloads that are candidates to be moved. 
-    // Map each 
     std::unordered_map<int, Payload> payloadCandidates; 
+    std::unordered_map<Position, std::vector<int>> pos2PayloadIds; 
     for (const auto& [id, payloadState]: robot->getPayloads()) {
+        auto it = pos2PayloadIds.find(payloadState.payload.currPos);
+        if (it != pos2PayloadIds.end()) {
+            pos2PayloadIds[payloadState.payload.currPos].push_back(id); 
+        } else {
+            std::vector<int> vec = {id};
+            pos2PayloadIds[payloadState.payload.currPos] = vec;
+        }
         // Payload is candidate to be moved if...
 
         // a.) It is not already at its goal position
@@ -951,28 +959,28 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
             continue; 
         }
         // c.) Its preceding layer is already in place at the goal location
-        if (payloadState.payload.goalLayer > 1) {
-            bool precedingLayerInPlace = false;
-            const int requiredLayer = payloadState.payload.goalLayer - 1;
-            for (const auto& [otherId, otherPayloadState] : robot->getPayloads()) {
-                if (otherId == id) {
-                    continue;
-                }
+        // if (payloadState.payload.goalLayer >= 1) {
+        //     bool precedingLayerInPlace = false;
+        //     const int requiredLayer = payloadState.payload.goalLayer - 1;
+        //     for (const auto& [otherId, otherPayloadState] : robot->getPayloads()) {
+        //         if (otherId == id) {
+        //             continue;
+        //         }
 
-                const Payload& otherPayload = otherPayloadState.payload;
-                if (otherPayload.currPos == payloadState.payload.goalPos &&
-                    otherPayload.goalPos == payloadState.payload.goalPos &&
-                    otherPayload.currLayer == requiredLayer &&
-                    otherPayload.goalLayer == requiredLayer) {
-                    precedingLayerInPlace = true;
-                    break;
-                }
-            }
+        //         const Payload& otherPayload = otherPayloadState.payload;
+        //         if (otherPayload.currPos == payloadState.payload.goalPos &&
+        //             otherPayload.goalPos == payloadState.payload.goalPos &&
+        //             otherPayload.currLayer == requiredLayer &&
+        //             otherPayload.goalLayer == requiredLayer) {
+        //             precedingLayerInPlace = true;
+        //             break;
+        //         }
+        //     }
 
-            if (!precedingLayerInPlace) {
-                continue;
-            }
-        }
+        //     if (!precedingLayerInPlace) {
+        //         continue;
+        //     }
+        // }
 
         // d.) Payload is on the top at its current location
         bool top = true; 
@@ -980,7 +988,8 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
             if (otherId == id) {
                 continue;
             }
-            if (otherPayloadState.payload.currLayer > payloadState.payload.currLayer) {
+            if (otherPayloadState.payload.currPos == payloadState.payload.currPos &&
+                otherPayloadState.payload.currLayer > payloadState.payload.currLayer) {
                 top = false;
                 break;
             }
@@ -1024,13 +1033,33 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
         if (!isDropPositionOpenForPayload(robot->getPayloads(), payload)) {
             deliveryAvailablePositions.erase(payload.goalPos);
         }
-
-        const PathSearchResult deliveryPathResult =
-            buildPathTowardGoal(
-                payload.currPos,
-                payload.goalPos,
-                deliveryAvailablePositions,
-                robot->getMapSize());
+        // if payload is in right position but wrong layer modify the path to move the
+        // payload to the closest unoccupied square
+        // if (payload.currPos == payload.goalPos && 
+        //     payload.currLayer != payload.goalLayer) {
+        //         // Find available square one away to move payload to
+        //         const Position* dest = nullptr;
+        //         for (const auto& [position, sensorData] : robot->getSensorInput()) {
+        //             // Assumes that sensor data is all from adjacent positions
+        //             auto it = availablePositions.find(position); 
+        //             if (it != availablePositions.end()) {
+        //                 dest = &(*it); 
+        //                 break;
+        //             }
+        //         }
+        //         if (dest == nullptr) {
+        //             continue; 
+        //         }
+        //     deliveryPathResult = buildPathTowardGoal(
+        //         payload.currPos,
+        //         *dest,
+        //         deliveryAvailablePositions,
+        //         robot->getMapSize());
+        PathSearchResult deliveryPathResult = buildPathTowardGoal(
+            payload.currPos,
+            payload.goalPos,
+            deliveryAvailablePositions,
+            robot->getMapSize());
 
         if (deliveryPathResult.fullPath.has_value()) {
             const int totalDistance = static_cast<int>(
@@ -1078,14 +1107,62 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
         }
     }
 
-    const std::optional<LeasePathCandidate>& selectedCandidate =
-        bestFullCandidate.has_value() ? bestFullCandidate : bestHalfwayCandidate;
-
-    if (selectedCandidate.has_value()) {
+    LeasePathCandidate* selectedCandidate = nullptr;
+    if (bestFullCandidate.has_value()) {
+        // ==> We have a full path to the goal pos
+        const Payload& candidatePayload = 
+            robot->getPayloads().at(bestFullCandidate.value().payloadId).payload;
+        if (candidatePayload.currPos == candidatePayload.goalPos &&
+            candidatePayload.currLayer != candidatePayload.goalLayer) {
+            // => payload is in right position, wrong layer
+            // TODO: modify path here
+            std::vector<Position> pathToPayload = bestFullCandidate.value().pathToPayload;
+            if (pathToPayload.size() == 0) {
+                throw std::runtime_error("Candidate has length 0 path to payload"); 
+            }
+            for (int i = pathToPayload.size() - 1; 
+                 i > pathToPayload.size() - pathToPayload.size() / 4; 
+                 i--) {
+                if (pos2PayloadIds.find(pathToPayload[i]) == pos2PayloadIds.end()) {
+                    selectedCandidate = &bestFullCandidate.value();
+                    pathToPayload.erase(pathToPayload.begin() + i + 1, pathToPayload.end()); 
+                    selectedCandidate->deliveryPath = pathToPayload; 
+                }
+            }
+        } else {
+            // Check if preceding layer is in place
+            for (const auto& [payloadId, payloadState] : robot->getPayloads()) {
+                if (candidatePayload.goalLayer == 0 || (
+                    payloadState.payload.currPos == candidatePayload.goalPos &&
+                    payloadState.payload.currPos == payloadState.payload.goalPos && 
+                    payloadState.payload.currLayer == candidatePayload.goalLayer - 1)) {
+                    selectedCandidate = &bestFullCandidate.value(); 
+                }
+            }
+        }
+    }
+    LeasePathCandidate prunedCandidate; 
+    if (selectedCandidate == nullptr && bestHalfwayCandidate.has_value()) {
+        // Make sure that there is no other payload at the dropoff point
+        prunedCandidate = bestHalfwayCandidate.value();
+        std::vector<Position>& path = bestHalfwayCandidate.value().deliveryPath;
+        if (path.size() == 0) {
+            payloadCandidates.clear();
+            logLine("robot " + std::to_string(robot->getId()) + " found no lease candidate");
+            return BT::NodeStatus::FAILURE; 
+        }
+        for (int i = path.size() - 1; i >= 0; i--) {
+            if (pos2PayloadIds.find(path[i]) == pos2PayloadIds.end()) {
+                path.erase(path.begin() + i + 1, path.end()); 
+                selectedCandidate = &prunedCandidate; 
+                break; 
+            }
+        }
+    }
+    
+    if (selectedCandidate != nullptr) {
         const Payload bestPayload = payloadCandidates.at(selectedCandidate->payloadId);
         std::vector<Position> path = selectedCandidate->pathToPayload;
-        // if payload is in right position but wrong layer modify the path to move the pay
-        // payload one square
         path.insert(
             path.end(),
             selectedCandidate->deliveryPath.begin() + 1,
