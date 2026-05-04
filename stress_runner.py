@@ -39,7 +39,7 @@ def parse_args():
     parser.add_argument(
         "--timeout",
         type=float,
-        default=90.0,
+        default=30.0,
         help="seconds to wait for each mission before treating it as failed",
     )
     parser.add_argument(
@@ -340,66 +340,81 @@ def choose_robot_starts(component, size, robot_count, rng):
     return select_spaced_positions(candidates, robot_count, rng, max(3, size // 4))
 
 
-def choose_payloads(component, robot_starts, payload_count, stacked_goals, rng):
-    unavailable_starts = set(robot_starts)
-    start_candidates = sorted(pos for pos in component if pos not in unavailable_starts)
-    payload_starts = select_spaced_positions(start_candidates, payload_count, rng, 1)
-
-    goal_candidates = sorted(
-        pos for pos in component if pos not in unavailable_starts and pos not in payload_starts
-    )
-    rng.shuffle(goal_candidates)
-
-    goals = []
+def choose_layered_slots(candidates, count, stacked, rng):
+    candidates = list(candidates)
+    slots = []
     stack_groups = []
-    payload_id = 0
 
-    if stacked_goals:
-        remaining_payloads = payload_count
-        group_count = rng.randint(1, max(1, min(4, payload_count // 2)))
-        stack_positions = goal_candidates[:group_count]
-        del goal_candidates[:group_count]
+    if stacked:
+        remaining_payloads = count
+        group_count = rng.randint(1, max(1, min(4, count // 2)))
+        stack_positions = candidates[:group_count]
+        del candidates[:group_count]
 
         for group_index, pos in enumerate(stack_positions):
-            max_group_size = min(6, remaining_payloads - (group_count - group_index - 1))
-            min_group_size = 2 if remaining_payloads >= 2 else 1
+            remaining_groups = group_count - group_index - 1
+            max_group_size = min(6, remaining_payloads - remaining_groups * 2)
+            min_group_size = 2
             group_size = rng.randint(min_group_size, max_group_size)
             stack_groups.append({"position": pos, "size": group_size})
             for layer in range(group_size):
-                goals.append((pos, layer))
-                payload_id += 1
+                slots.append((pos, layer))
             remaining_payloads -= group_size
             if remaining_payloads <= 0:
                 break
 
-    used_goal_slots = set(goals)
-    for pos in goal_candidates:
-        if len(goals) == payload_count:
+    used_slots = set(slots)
+    for pos in candidates:
+        if len(slots) == count:
             break
         slot = (pos, 0)
-        if slot in used_goal_slots:
+        if slot in used_slots:
             continue
-        goals.append(slot)
-        used_goal_slots.add(slot)
+        slots.append(slot)
+        used_slots.add(slot)
 
-    if len(goals) < payload_count:
-        raise ValueError("not enough goal positions")
+    if len(slots) < count:
+        raise ValueError("not enough layered positions")
 
+    return slots, stack_groups
+
+
+def choose_payloads(component, robot_starts, payload_count, stacked_goals, stacked_starts, rng):
+    unavailable_starts = set(robot_starts)
+    start_candidates = sorted(pos for pos in component if pos not in unavailable_starts)
+    rng.shuffle(start_candidates)
+    start_slots, start_stack_groups = choose_layered_slots(
+        start_candidates, payload_count, stacked_starts, rng
+    )
+    start_positions = {pos for pos, _layer in start_slots}
+
+    goal_candidates = sorted(
+        pos for pos in component if pos not in unavailable_starts and pos not in start_positions
+    )
+    rng.shuffle(goal_candidates)
+
+    goals, goal_stack_groups = choose_layered_slots(
+        goal_candidates, payload_count, stacked_goals, rng
+    )
+
+    rng.shuffle(start_slots)
     rng.shuffle(goals)
     payloads = []
-    for payload_id, (start, goal_slot) in enumerate(zip(payload_starts, goals)):
+    for payload_id, (start_slot, goal_slot) in enumerate(zip(start_slots, goals)):
+        start_pos, start_layer = start_slot
         goal_pos, goal_layer = goal_slot
         payloads.append(
             {
                 "id": payload_id,
-                "start": start,
+                "start": start_pos,
+                "start_layer": start_layer,
                 "goal": goal_pos,
                 "goal_layer": goal_layer,
                 "mass": rng.randint(1, 10),
             }
         )
 
-    return payloads, stack_groups
+    return payloads, goal_stack_groups, start_stack_groups
 
 
 def random_network(rng):
@@ -424,7 +439,7 @@ def random_network(rng):
     }
 
 
-def generate_mission(iteration, stacked_goals, rng):
+def generate_mission(iteration, stacked_goals, stacked_starts, rng):
     for _ in range(200):
         robot_count = rng.randint(4, 8)
         payload_count = rng.randint(4, 25)
@@ -439,8 +454,8 @@ def generate_mission(iteration, stacked_goals, rng):
 
         try:
             robot_starts = choose_robot_starts(component, size, robot_count, rng)
-            payloads, stack_groups = choose_payloads(
-                component, robot_starts, payload_count, stacked_goals, rng
+            payloads, goal_stack_groups, start_stack_groups = choose_payloads(
+                component, robot_starts, payload_count, stacked_goals, stacked_starts, rng
             )
         except ValueError:
             continue
@@ -451,8 +466,10 @@ def generate_mission(iteration, stacked_goals, rng):
             "grid_size": size,
             "robot_count": robot_count,
             "payload_count": payload_count,
-            "stacked_goals": bool(stack_groups),
-            "stack_groups": stack_groups,
+            "stacked_goals": bool(goal_stack_groups),
+            "stacked_starts": bool(start_stack_groups),
+            "goal_stack_groups": goal_stack_groups,
+            "start_stack_groups": start_stack_groups,
             "terrain": pattern_metadata,
             "terrain_cell_count": len(terrain),
             "network": network,
@@ -504,7 +521,7 @@ def render_mission(size, terrain, robot_starts, payloads, network):
                 "    start:",
                 f"      row: {payload['start'][0]}",
                 f"      col: {payload['start'][1]}",
-                "      layer: 0",
+                f"      layer: {payload['start_layer']}",
                 "    goal:",
                 f"      row: {payload['goal'][0]}",
                 f"      col: {payload['goal'][1]}",
@@ -624,19 +641,27 @@ def main():
     validate_args(args)
 
     rng = random.Random(args.seed)
-    stacked_count = max(1, math.ceil(args.n * 0.25))
-    stacked_iterations = set(rng.sample(range(args.n), stacked_count))
+    stacked_goal_count = max(1, math.ceil(args.n * 0.25))
+    stacked_start_count = max(1, math.ceil(args.n * 0.25))
+    stacked_goal_iterations = set(rng.sample(range(args.n), stacked_goal_count))
+    stacked_start_iterations = set(rng.sample(range(args.n), stacked_start_count))
     original_mission = backup_file(args.mission_path)
     original_log = backup_file(args.log_path)
 
     print(
         f"Running {args.n} stress tests with generator seed {args.seed}. "
-        f"{len(stacked_iterations)} missions will include stacked payload goals."
+        f"{len(stacked_goal_iterations)} missions will include stacked payload goals, "
+        f"and {len(stacked_start_iterations)} missions will include stacked payload starts."
     )
 
     try:
         for iteration in range(args.n):
-            mission = generate_mission(iteration, iteration in stacked_iterations, rng)
+            mission = generate_mission(
+                iteration,
+                iteration in stacked_goal_iterations,
+                iteration in stacked_start_iterations,
+                rng,
+            )
             args.mission_path.parent.mkdir(parents=True, exist_ok=True)
             args.mission_path.write_text(mission.text)
             args.log_path.unlink(missing_ok=True)
@@ -663,14 +688,16 @@ def main():
             args.log_path.unlink(missing_ok=True)
             print(
                 "success test {test_number}/{test_count}: iteration={iteration}, pattern={pattern}, robots={robots}, "
-                "payloads={payloads}, stacked={stacked}, network={network}".format(
+                "payloads={payloads}, stacked_goals={stacked_goals}, "
+                "stacked_starts={stacked_starts}, network={network}".format(
                     test_number=iteration + 1,
                     test_count=args.n,
                     iteration=iteration,
                     pattern=mission.metadata["terrain"]["pattern"],
                     robots=mission.metadata["robot_count"],
                     payloads=mission.metadata["payload_count"],
-                    stacked=mission.metadata["stacked_goals"],
+                    stacked_goals=mission.metadata["stacked_goals"],
+                    stacked_starts=mission.metadata["stacked_starts"],
                     network=mission.metadata["network"]["profile"],
                 ),
                 flush=True,

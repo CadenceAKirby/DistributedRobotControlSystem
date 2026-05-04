@@ -64,6 +64,11 @@
             <IsCarryTask robot="{robot}"/>
             <Fallback>
               <Sequence>
+                <IsCarryComplete robot="{robot}"/>
+                <SendOnePayloadLocation name="SendOnePayloadLocation" robot="{robot}"/>
+                <AssignIdleTask name="AssignIdleTask" robot="{robot}"/>
+              </Sequence>
+              <Sequence>
                 <Inverter>
                   <IsNextPosOpenForCarry robot="{robot}"/>
                 </Inverter>
@@ -72,10 +77,6 @@
               <Sequence>
                 <Carry name="Carry" robot="{robot}"/>
                 <SendOnePayloadLocation name="SendOnePayloadLocation" robot="{robot}"/>
-                <Sequence>
-                  <IsCarryComplete robot="{robot}"/>
-                  <AssignIdleTask name="AssignIdleTask" robot="{robot}"/>
-                </Sequence>
               </Sequence>
             </Fallback>
           </Sequence>
