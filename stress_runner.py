@@ -16,7 +16,6 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent
 DEFAULT_MISSION_PATH = REPO_ROOT / "src" / "mission.yaml"
 DEFAULT_LOG_PATH = REPO_ROOT / "simulation.log"
-WINDOW_TITLE = "Robot Sandbox"
 DEFAULT_SEED = 12345
 
 
@@ -59,20 +58,19 @@ def parse_args():
         "--log-path",
         type=Path,
         default=DEFAULT_LOG_PATH,
-        help="simulation log path written by sandbox",
+        help="simulation log path to clear and restore; sandbox logging is disabled during stress runs",
     )
     parser.add_argument(
         "--failure-dir",
         type=Path,
         default=REPO_ROOT / "stress_failures",
-        help="directory where failed missions and logs are saved",
+        help="directory where failed missions and run output are saved",
     )
     parser.add_argument(
         "--no-close-window",
         action="store_true",
         help=(
-            "do not try to close the SFML window automatically; without this, "
-            "successful runs may not exit until the window is closed"
+            "accepted for compatibility; stress runs are headless and do not open a window"
         ),
     )
     return parser.parse_args()
@@ -540,39 +538,16 @@ def render_mission(size, terrain, robot_starts, payloads, network):
     return "\n".join(lines) + "\n"
 
 
-def try_close_window_once():
-    commands = (
-        ["xdotool", "search", "--name", WINDOW_TITLE, "windowclose"],
-        ["wmctrl", "-c", WINDOW_TITLE],
-    )
-
-    for command in commands:
-        if shutil.which(command[0]) is None:
-            continue
-        result = subprocess.run(
-            command,
-            cwd=REPO_ROOT,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-        )
-        if result.returncode == 0:
-            return True
-    return False
-
-
-def run_sandbox(sandbox, timeout_seconds, auto_close_window):
+def run_sandbox(sandbox, timeout_seconds):
     proc = subprocess.Popen(
-        [str(sandbox), "--no-sleep"],
+        [str(sandbox), "--stress-test"],
         cwd=REPO_ROOT,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
     )
 
-    window_closed = False
     deadline = time.monotonic() + timeout_seconds
-    close_attempt_deadline = time.monotonic() + min(5.0, timeout_seconds)
 
     while True:
         return_code = proc.poll()
@@ -583,7 +558,6 @@ def run_sandbox(sandbox, timeout_seconds, auto_close_window):
                 "return_code": return_code,
                 "stdout": stdout,
                 "stderr": stderr,
-                "window_closed": window_closed,
             }
 
         now = time.monotonic()
@@ -599,16 +573,12 @@ def run_sandbox(sandbox, timeout_seconds, auto_close_window):
                 "return_code": None,
                 "stdout": stdout,
                 "stderr": stderr,
-                "window_closed": window_closed,
             }
-
-        if auto_close_window and not window_closed and now <= close_attempt_deadline:
-            window_closed = try_close_window_once()
 
         time.sleep(0.2)
 
 
-def save_failure(failure_dir, iteration, mission, run_result, mission_path, log_path):
+def save_failure(failure_dir, iteration, mission, run_result, mission_path):
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     run_dir = failure_dir / f"{timestamp}_iter_{iteration:06d}_{run_result['status']}"
     run_dir.mkdir(parents=True, exist_ok=False)
@@ -618,15 +588,12 @@ def save_failure(failure_dir, iteration, mission, run_result, mission_path, log_
         json.dumps(mission.metadata, indent=2, sort_keys=True) + "\n"
     )
 
-    if log_path.exists():
-        shutil.copy2(log_path, run_dir / "simulation.log")
-    else:
-        (run_dir / "simulation.log.missing").write_text(
-            f"{log_path} did not exist after the run.\n"
-        )
+    (run_dir / "simulation.log.disabled").write_text(
+        "Sandbox logging is disabled during stress testing.\n"
+    )
 
     (run_dir / "run_output.txt").write_text(
-        "status: {status}\nreturn_code: {return_code}\nwindow_closed: {window_closed}\n"
+        "status: {status}\nreturn_code: {return_code}\n"
         "\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}\n".format(**run_result)
     )
 
@@ -667,22 +634,16 @@ def main():
         f"{len(stacked_iterations)} missions will include stacked payload goals."
     )
 
-    if not args.no_close_window:
-        print(
-            "The runner will try to close the SFML window automatically so successful "
-            "missions can exit. Install xdotool or wmctrl if runs time out after success."
-        )
-
     try:
         for iteration in range(args.n):
             mission = generate_mission(iteration, iteration in stacked_iterations, rng)
             args.mission_path.parent.mkdir(parents=True, exist_ok=True)
             args.mission_path.write_text(mission.text)
+            args.log_path.unlink(missing_ok=True)
 
             run_result = run_sandbox(
                 args.sandbox,
                 args.timeout,
-                auto_close_window=not args.no_close_window,
             )
 
             if run_result["status"] != "success":
@@ -692,25 +653,27 @@ def main():
                     mission,
                     run_result,
                     args.mission_path,
-                    args.log_path,
                 )
                 print(
                     f"Stopped at iteration {iteration}: {run_result['status']}. "
-                    f"Saved mission and log to {run_dir}"
+                    f"Saved mission and run output to {run_dir}"
                 )
                 return 1
 
             args.log_path.unlink(missing_ok=True)
             print(
-                "ok iteration {iteration}: pattern={pattern}, robots={robots}, "
+                "success test {test_number}/{test_count}: iteration={iteration}, pattern={pattern}, robots={robots}, "
                 "payloads={payloads}, stacked={stacked}, network={network}".format(
+                    test_number=iteration + 1,
+                    test_count=args.n,
                     iteration=iteration,
                     pattern=mission.metadata["terrain"]["pattern"],
                     robots=mission.metadata["robot_count"],
                     payloads=mission.metadata["payload_count"],
                     stacked=mission.metadata["stacked_goals"],
                     network=mission.metadata["network"]["profile"],
-                )
+                ),
+                flush=True,
             )
 
         print(f"Completed all {args.n} stress tests without failure.")

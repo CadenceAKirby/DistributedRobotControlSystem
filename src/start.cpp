@@ -52,10 +52,13 @@ struct RuntimeConfig {
     std::string missionPath;
     bool sleepBetweenTicks;
     bool showHelp;
+    bool renderWindow;
+    bool loggingEnabled;
 };
 
 constexpr const char* SANDBOX_USAGE =
-    "Usage: ./sandbox [mission_number] [--no-sleep] [--stress-failure] [--help]";
+    "Usage: ./sandbox [mission_number] [--no-sleep] [--headless] [--no-log] "
+    "[--stress-test] [--stress-failure] [--help]";
 
 void printSandboxHelp(std::ostream& out) {
     out << SANDBOX_USAGE << "\n\n"
@@ -63,6 +66,9 @@ void printSandboxHelp(std::ostream& out) {
         << "  mission_number     Load src/mission<N>.yaml. Defaults to src/mission.yaml.\n\n"
         << "Options:\n"
         << "  --no-sleep         Do not sleep between tree ticks. Useful for stress testing.\n"
+        << "  --headless         Run without opening or rendering the SFML window.\n"
+        << "  --no-log           Disable simulation.log output.\n"
+        << "  --stress-test      Run headless, without sleeping, and without simulation logging.\n"
         << "  --stress-failure   Load the newest stress_failures/*/mission.yaml file.\n"
         << "  -h, -help, --help  Show this help text and exit.\n";
 }
@@ -312,13 +318,24 @@ bool segmentsIntersect(const Position& startA, const Position& endA,
 
 void checkGameState(const std::vector<Position>& previousPositions,
                     const std::vector<Robot>& robots,
-                    const std::vector<Position>& terrain) {
+                    const std::vector<Position>& terrain,
+                    int rows,
+                    int cols) {
     if (previousPositions.size() != robots.size()) {
         throw std::runtime_error("Game state check failed: robot count changed during loop");
     }
 
     for (std::size_t i = 0; i < robots.size(); ++i) {
         const Position currentI = robots[i].getPos();
+        if (!isPositionInBounds(currentI, rows, cols)) {
+            throw std::runtime_error(
+                "Robot out of bounds: robot " +
+                std::to_string(robots[i].getId()) +
+                " at (" +
+                std::to_string(currentI.row) + "," +
+                std::to_string(currentI.col) + ")");
+        }
+
         for (const Position& terrainPos : terrain) {
             if (isOnSegment(previousPositions[i], terrainPos, currentI)) {
                 throw std::runtime_error(
@@ -557,7 +574,7 @@ void deliverDueMessages(
 }
 
 RuntimeConfig getRuntimeConfigFromArgs(int argc, char* argv[]) {
-    RuntimeConfig config{"src/mission.yaml", true, false};
+    RuntimeConfig config{"src/mission.yaml", true, false, true, true};
     std::optional<std::string> missionNumber;
     bool useLatestStressFailure = false;
 
@@ -570,6 +587,23 @@ RuntimeConfig getRuntimeConfigFromArgs(int argc, char* argv[]) {
 
         if (arg == "--no-sleep") {
             config.sleepBetweenTicks = false;
+            continue;
+        }
+
+        if (arg == "--headless") {
+            config.renderWindow = false;
+            continue;
+        }
+
+        if (arg == "--no-log") {
+            config.loggingEnabled = false;
+            continue;
+        }
+
+        if (arg == "--stress-test") {
+            config.sleepBetweenTicks = false;
+            config.renderWindow = false;
+            config.loggingEnabled = false;
             continue;
         }
 
@@ -615,12 +649,18 @@ int main(int argc, char* argv[]) {
         return 0;
     }
 
-    initLogFile("simulation.log");
+    if (runtimeConfig.loggingEnabled) {
+        initLogFile("simulation.log");
+    }
     logLine("simulation start");
     const std::string missionPath = runtimeConfig.missionPath;
     logLine("loading mission file " + missionPath);
     logLine(std::string("sleep between ticks=") +
             (runtimeConfig.sleepBetweenTicks ? "true" : "false"));
+    logLine(std::string("render window=") +
+            (runtimeConfig.renderWindow ? "true" : "false"));
+    logLine(std::string("logging enabled=") +
+            (runtimeConfig.loggingEnabled ? "true" : "false"));
     YAML::Node mission = YAML::LoadFile(missionPath);
     const NetworkConfig networkConfig = loadNetworkConfig(mission);
     logLine("network config dropRate=" + std::to_string(networkConfig.dropRate) +
@@ -634,15 +674,18 @@ int main(int argc, char* argv[]) {
     int rows = mission["grid"]["rows"].as<int>();
     int cols = mission["grid"]["cols"].as<int>();
     const int mapSize = rows;
-    const int cellSize = 50;
+    const int cellSize = 40;
 
-    sf::RenderWindow window(
-        sf::VideoMode(cols * cellSize, rows * cellSize),
-        "Robot Sandbox"
-    );
-    window.setFramerateLimit(60);
-
-    GridWorld world(rows, cols, cellSize);
+    std::optional<sf::RenderWindow> window;
+    std::optional<GridWorld> world;
+    if (runtimeConfig.renderWindow) {
+        window.emplace(
+            sf::VideoMode(cols * cellSize, rows * cellSize),
+            "Robot Sandbox"
+        );
+        window->setFramerateLimit(60);
+        world.emplace(rows, cols, cellSize);
+    }
 
     std::vector<Position> terrain;
     if (mission["terrain"]) {
@@ -743,11 +786,13 @@ int main(int argc, char* argv[]) {
 
     bool missionComplete = false; 
 
-    while (window.isOpen() && !missionComplete) {
-        sf::Event event;
-        while (window.pollEvent(event)) {
-            if (event.type == sf::Event::Closed) {
-                window.close();
+    while ((!runtimeConfig.renderWindow || window->isOpen()) && !missionComplete) {
+        if (runtimeConfig.renderWindow) {
+            sf::Event event;
+            while (window->pollEvent(event)) {
+                if (event.type == sf::Event::Closed) {
+                    window->close();
+                }
             }
         }
 
@@ -798,59 +843,82 @@ int main(int argc, char* argv[]) {
             }
         }
 
-        window.clear(sf::Color::Black);
-        world.draw(window);
-
-        for (const Position& terrainPos : terrain) {
-            sf::RectangleShape terrainShape(
-                sf::Vector2f(world.getCellSize(), world.getCellSize())
-            );
-            terrainShape.setFillColor(sf::Color(120, 120, 120));
-            terrainShape.setOutlineThickness(1.0f);
-            terrainShape.setOutlineColor(sf::Color(80, 80, 80));
-            terrainShape.setPosition(
-                terrainPos.col * world.getCellSize(),
-                terrainPos.row * world.getCellSize());
-            window.draw(terrainShape);
-        }
-
-        for (const Robot& robot : robots) {
-            sf::RectangleShape baseShape(
-                sf::Vector2f(world.getCellSize() * 0.5f, world.getCellSize() * 0.5f)
-            );
-            baseShape.setFillColor(robot.getColor());
-            float x = robot.getBasePos().col * world.getCellSize() +
-                      world.getCellSize() * 0.25f;
-            float y = robot.getBasePos().row * world.getCellSize() +
-                      world.getCellSize() * 0.25f;
-            baseShape.setPosition(x, y);
-            window.draw(baseShape);
-        }
-
-        for (const Robot& robot : robots) {
-            sf::CircleShape shape(world.getCellSize() * 0.35f);
-            shape.setFillColor(robot.getColor());
-            float x = robot.getPos().col * world.getCellSize() + world.getCellSize() * 0.15f;
-            float y = robot.getPos().row * world.getCellSize() + world.getCellSize() * 0.15f;
-            shape.setPosition(x, y);
-            window.draw(shape);
-        }
         syncCarriedPayloadPositions(payloadStates, robots);
-        for (const PayloadState& payloadState : payloadStates) {
-            sf::RectangleShape boxShape(
-                sf::Vector2f(world.getCellSize() * 0.5f, world.getCellSize() * 0.5f)
-            );
-            boxShape.setFillColor(sf::Color(139, 69, 19));
-            float x = payloadState.payload.currPos.col * world.getCellSize() +
-                      world.getCellSize() * 0.25f;
-            float y = payloadState.payload.currPos.row * world.getCellSize() +
-                      world.getCellSize() * 0.25f;
-            boxShape.setPosition(x, y);
-            window.draw(boxShape);
+
+        if (runtimeConfig.renderWindow) {
+            sf::RenderWindow& renderWindow = *window;
+            GridWorld& gridWorld = *world;
+
+            renderWindow.clear(sf::Color::Black);
+            gridWorld.draw(renderWindow);
+
+            for (const Position& terrainPos : terrain) {
+                sf::RectangleShape terrainShape(
+                    sf::Vector2f(gridWorld.getCellSize(), gridWorld.getCellSize())
+                );
+                terrainShape.setFillColor(sf::Color(120, 120, 120));
+                terrainShape.setOutlineThickness(1.0f);
+                terrainShape.setOutlineColor(sf::Color(80, 80, 80));
+                terrainShape.setPosition(
+                    terrainPos.col * gridWorld.getCellSize(),
+                    terrainPos.row * gridWorld.getCellSize());
+                renderWindow.draw(terrainShape);
+            }
+
+            for (const Robot& robot : robots) {
+                sf::RectangleShape baseShape(
+                    sf::Vector2f(gridWorld.getCellSize() * 0.5f,
+                                 gridWorld.getCellSize() * 0.5f)
+                );
+                baseShape.setFillColor(robot.getColor());
+                float x = robot.getBasePos().col * gridWorld.getCellSize() +
+                          gridWorld.getCellSize() * 0.25f;
+                float y = robot.getBasePos().row * gridWorld.getCellSize() +
+                          gridWorld.getCellSize() * 0.25f;
+                baseShape.setPosition(x, y);
+                renderWindow.draw(baseShape);
+            }
+
+            for (const Robot& robot : robots) {
+                sf::CircleShape shape(gridWorld.getCellSize() * 0.35f);
+                shape.setFillColor(robot.getColor());
+                float x = robot.getPos().col * gridWorld.getCellSize() +
+                          gridWorld.getCellSize() * 0.15f;
+                float y = robot.getPos().row * gridWorld.getCellSize() +
+                          gridWorld.getCellSize() * 0.15f;
+                shape.setPosition(x, y);
+                renderWindow.draw(shape);
+            }
+
+            for (const PayloadState& payloadState : payloadStates) {
+                sf::RectangleShape boxShape(
+                    sf::Vector2f(gridWorld.getCellSize() * 0.5f,
+                                 gridWorld.getCellSize() * 0.5f)
+                );
+                boxShape.setFillColor(sf::Color(139, 69, 19));
+                float x = payloadState.payload.currPos.col * gridWorld.getCellSize() +
+                          gridWorld.getCellSize() * 0.25f;
+                float y = payloadState.payload.currPos.row * gridWorld.getCellSize() +
+                          gridWorld.getCellSize() * 0.25f;
+                boxShape.setPosition(x, y);
+                if (payloadState.payload.goalLayer != payloadState.payload.currLayer || 
+                    payloadState.payload.goalPos != payloadState.payload.currPos) {
+                        // std::cout << "currPos: (" + std::to_string(payloadState.payload.currPos.col)
+                        // + ", " + std::to_string(payloadState.payload.currPos.row) + ")" << std::endl; 
+                        // std::cout << "goalPos: (" + std::to_string(payloadState.payload.goalPos.col)
+                        // + ", " + std::to_string(payloadState.payload.goalPos.row) + ")" << std::endl; 
+                        // std::cout << "currLayer: (" + std::to_string(payloadState.payload.currLayer)
+                        // + ")" << std::endl;
+                        // std::cout << "goalLayer: (" + std::to_string(payloadState.payload.goalLayer)
+                        // + ")" << std::endl;
+                        renderWindow.draw(boxShape);
+                    }
+            }
+
+            renderWindow.display();
         }
 
-        window.display();
-        checkGameState(previousPositions, robots, terrain);
+        checkGameState(previousPositions, robots, terrain, rows, cols);
         simulationTick++;
         if (runtimeConfig.sleepBetweenTicks) {
             std::this_thread::sleep_for(SLEEP_TIME);

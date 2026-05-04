@@ -54,3 +54,5 @@ TODO: If the preceding layer for a payload is not there, get as close as possibl
 TODO: speedup mass testing by restricting logging and window rendering
 
 Bug: if payload starts at wrong layer but right position we need to move it off of that position temporarily. 
+Bug: we greedily narrow down to one payload candidate, but if that payload candidate cannot be moved yet due to a layering blocking,
+      no progress will be made. This happened specifically when a payload needed to move just one position. This distance was so short that all robots tried to go after this lease because it was the shortest. First attempt solution: integrate these checks during narrowing. 
