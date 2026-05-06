@@ -1,0 +1,79 @@
+{
+  "goal_stack_groups": [
+    {
+      "position": [
+        8,
+        3
+      ],
+      "size": 6
+    },
+    {
+      "position": [
+        14,
+        0
+      ],
+      "size": 2
+    },
+    {
+      "position": [
+        5,
+        3
+      ],
+      "size": 5
+    },
+    {
+      "position": [
+        4,
+        1
+      ],
+      "size": 4
+    }
+  ],
+  "grid_size": 17,
+  "iteration": 79,
+  "network": {
+    "baseDelayTicks": 2,
+    "delayRate": 0.4,
+    "dropRate": 0.25,
+    "duplicateRate": 0.4,
+    "maxExtraDelayTicks": 4,
+    "minExtraDelayTicks": 1,
+    "profile": "medium",
+    "reorderRate": 0.75,
+    "seed": 409009302
+  },
+  "payload_count": 25,
+  "robot_count": 4,
+  "stacked_goals": true,
+  "stacked_starts": true,
+  "start_stack_groups": [
+    {
+      "position": [
+        12,
+        16
+      ],
+      "size": 3
+    },
+    {
+      "position": [
+        6,
+        2
+      ],
+      "size": 2
+    }
+  ],
+  "terrain": {
+    "col": 9,
+    "col_gaps": [
+      2,
+      9
+    ],
+    "pattern": "cross",
+    "row": 9,
+    "row_gaps": [
+      7,
+      9
+    ]
+  },
+  "terrain_cell_count": 26
+}

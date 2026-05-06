@@ -31,6 +31,7 @@ class Robot {
     // Map robot id to {leaseId, lease}
     std::unordered_map<int, KnownLease> knownLeases;
     std::unordered_map<int, int> mostRecentLeaseIds; 
+    std::optional<LeaseBackoff> leaseBackoff; 
     const sf::Color color; 
     double localClock; 
     double clockRate; 
@@ -81,7 +82,9 @@ public:
     void incLeaseId() {leaseId++;}
     int getLeaseId() const {return leaseId;}
     Lease* getCurrLease(); 
+    const Lease* getCurrLease() const;
     LeaseAttempt* getLeaseAttempt();
+    LeaseBackoff* getLeaseBackoff();
     const std::unordered_map<int, KnownLease>& getKnownLeases() const {return knownLeases;}
     // Overwrites existing entries
     void addToKnownLeases(int senderId, const KnownLease& knownLease);
@@ -90,6 +93,9 @@ public:
     bool hasLeaseAttempt() const {return leaseAttempt.has_value();}
     void setLeaseAttempt(const LeaseAttempt& attempt) {
          leaseAttempt.emplace(std::move(attempt));
+    }
+    void setLeaseBackoff(const LeaseBackoff& backoff) {
+        leaseBackoff.emplace(backoff);
     }
     void clearLeaseAttempt() {leaseAttempt = std::nullopt;}
     void clearCurrLease() {currLease = std::nullopt;}

@@ -1,0 +1,63 @@
+{
+  "goal_stack_groups": [],
+  "grid_size": 16,
+  "iteration": 44,
+  "network": {
+    "baseDelayTicks": 1,
+    "delayRate": 0.0,
+    "dropRate": 0.0,
+    "duplicateRate": 0.0,
+    "maxExtraDelayTicks": 10,
+    "minExtraDelayTicks": 1,
+    "profile": "clean",
+    "reorderRate": 0.0,
+    "seed": 1838805635
+  },
+  "payload_count": 10,
+  "robot_count": 8,
+  "stacked_goals": false,
+  "stacked_starts": false,
+  "start_stack_groups": [],
+  "terrain": {
+    "pattern": "rooms",
+    "rooms": [
+      {
+        "doors": [
+          "11,6",
+          "12,9",
+          "6,9",
+          "9,10"
+        ],
+        "height": 7,
+        "left": 6,
+        "top": 6,
+        "width": 5
+      },
+      {
+        "doors": [
+          "12,9",
+          "4,7",
+          "7,13",
+          "8,5"
+        ],
+        "height": 9,
+        "left": 5,
+        "top": 4,
+        "width": 9
+      },
+      {
+        "doors": [
+          "3,12",
+          "4,7",
+          "7,13",
+          "9,9"
+        ],
+        "height": 7,
+        "left": 7,
+        "top": 3,
+        "width": 7
+      }
+    ]
+  },
+  "terrain_cell_count": 54
+}

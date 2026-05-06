@@ -8,6 +8,7 @@
 #include <string>
 #include <thread>
 #include <stdexcept>
+#include <unordered_set>
 #include <vector>
 #include "robot.h"
 #include "GridWorld.h"
@@ -316,6 +317,21 @@ bool segmentsIntersect(const Position& startA, const Position& endA,
            (cross4 == 0 && isOnSegment(startB, endA, endB));
 }
 
+std::optional<Position> findLeaseIntersection(const Lease& leaseA, const Lease& leaseB) {
+    std::unordered_set<Position> leaseAPositions;
+    for (const Position& pos : leaseA.positions) {
+        leaseAPositions.insert(pos);
+    }
+
+    for (const Position& pos : leaseB.positions) {
+        if (leaseAPositions.find(pos) != leaseAPositions.end()) {
+            return pos;
+        }
+    }
+
+    return std::nullopt;
+}
+
 void checkGameState(const std::vector<Position>& previousPositions,
                     const std::vector<Robot>& robots,
                     const std::vector<Position>& terrain,
@@ -355,6 +371,25 @@ void checkGameState(const std::vector<Position>& previousPositions,
                                   previousPositions[j], currentJ)) {
                 throw std::runtime_error(
                     "Robot collision!");
+            }
+
+            const Lease* leaseI = robots[i].getCurrLease();
+            const Lease* leaseJ = robots[j].getCurrLease();
+            if (leaseI != nullptr && leaseJ != nullptr) {
+                const std::optional<Position> intersection =
+                    findLeaseIntersection(*leaseI, *leaseJ);
+                if (intersection.has_value()) {
+                    throw std::runtime_error(
+                        "Intersecting current leases: robot " +
+                        std::to_string(robots[i].getId()) +
+                        " lease_id=" + std::to_string(leaseI->id) +
+                        " and robot " +
+                        std::to_string(robots[j].getId()) +
+                        " lease_id=" + std::to_string(leaseJ->id) +
+                        " both include (" +
+                        std::to_string(intersection->row) + "," +
+                        std::to_string(intersection->col) + ")");
+                }
             }
         }
     }
@@ -678,6 +713,8 @@ int main(int argc, char* argv[]) {
 
     std::optional<sf::RenderWindow> window;
     std::optional<GridWorld> world;
+    sf::Font payloadLabelFont;
+    bool payloadLabelFontLoaded = false;
     if (runtimeConfig.renderWindow) {
         window.emplace(
             sf::VideoMode(cols * cellSize, rows * cellSize),
@@ -685,6 +722,21 @@ int main(int argc, char* argv[]) {
         );
         window->setFramerateLimit(60);
         world.emplace(rows, cols, cellSize);
+
+        const std::vector<std::string> fontPaths = {
+            "/usr/share/fonts/truetype/crosextra/Carlito-Bold.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
+        };
+        for (const std::string& fontPath : fontPaths) {
+            if (payloadLabelFont.loadFromFile(fontPath)) {
+                payloadLabelFontLoaded = true;
+                break;
+            }
+        }
+        if (!payloadLabelFontLoaded) {
+            logLine("payload label font could not be loaded");
+        }
     }
 
     std::vector<Position> terrain;
@@ -890,7 +942,17 @@ int main(int argc, char* argv[]) {
                 renderWindow.draw(shape);
             }
 
+            std::unordered_map<Position, const PayloadState*> topPayloadByPosition;
             for (const PayloadState& payloadState : payloadStates) {
+                const auto topPayloadIt = topPayloadByPosition.find(payloadState.payload.currPos);
+                if (topPayloadIt == topPayloadByPosition.end() ||
+                    payloadState.payload.currLayer > topPayloadIt->second->payload.currLayer) {
+                    topPayloadByPosition[payloadState.payload.currPos] = &payloadState;
+                }
+            }
+
+            for (const auto& topPayloadEntry : topPayloadByPosition) {
+                const PayloadState& payloadState = *topPayloadEntry.second;
                 sf::RectangleShape boxShape(
                     sf::Vector2f(gridWorld.getCellSize() * 0.5f,
                                  gridWorld.getCellSize() * 0.5f)
@@ -912,6 +974,25 @@ int main(int argc, char* argv[]) {
                         // std::cout << "goalLayer: (" + std::to_string(payloadState.payload.goalLayer)
                         // + ")" << std::endl;
                         renderWindow.draw(boxShape);
+                        if (payloadLabelFontLoaded) {
+                            sf::Text payloadLabel;
+                            payloadLabel.setFont(payloadLabelFont);
+                            payloadLabel.setString(std::to_string(payloadState.payload.id));
+                            payloadLabel.setCharacterSize(
+                                static_cast<unsigned int>(gridWorld.getCellSize() * 0.32f));
+                            payloadLabel.setFillColor(sf::Color::White);
+                            payloadLabel.setOutlineColor(sf::Color::Black);
+                            payloadLabel.setOutlineThickness(1.0f);
+
+                            const sf::FloatRect labelBounds = payloadLabel.getLocalBounds();
+                            payloadLabel.setOrigin(
+                                labelBounds.left + labelBounds.width / 2.0f,
+                                labelBounds.top + labelBounds.height / 2.0f);
+                            payloadLabel.setPosition(
+                                x + gridWorld.getCellSize() * 0.25f,
+                                y + gridWorld.getCellSize() * 0.25f);
+                            renderWindow.draw(payloadLabel);
+                        }
                     }
             }
 

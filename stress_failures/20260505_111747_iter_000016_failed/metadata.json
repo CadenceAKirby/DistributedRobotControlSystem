@@ -1,0 +1,32 @@
+{
+  "goal_stack_groups": [],
+  "grid_size": 19,
+  "iteration": 16,
+  "network": {
+    "baseDelayTicks": 2,
+    "delayRate": 0.4,
+    "dropRate": 0.25,
+    "duplicateRate": 0.4,
+    "maxExtraDelayTicks": 14,
+    "minExtraDelayTicks": 1,
+    "profile": "medium",
+    "reorderRate": 0.75,
+    "seed": 953874623
+  },
+  "payload_count": 11,
+  "robot_count": 6,
+  "stacked_goals": false,
+  "stacked_starts": false,
+  "start_stack_groups": [],
+  "terrain": {
+    "fixed": 8,
+    "gap_columns_or_rows": [
+      6,
+      7,
+      8
+    ],
+    "orientation": "horizontal",
+    "pattern": "chokepoint"
+  },
+  "terrain_cell_count": 14
+}

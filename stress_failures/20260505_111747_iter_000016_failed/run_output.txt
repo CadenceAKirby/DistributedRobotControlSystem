@@ -1,0 +1,9 @@
+status: failed
+return_code: -6
+
+--- stdout ---
+
+--- stderr ---
+terminate called after throwing an instance of 'BT::NodeExecutionError'
+  what():  Exception in node 'Move::24' [Move]: Index out of range
+

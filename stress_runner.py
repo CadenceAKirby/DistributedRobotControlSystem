@@ -67,10 +67,15 @@ def parse_args():
         help="directory where failed missions and run output are saved",
     )
     parser.add_argument(
+        "--graphics",
+        action="store_true",
+        help="run sandbox with normal graphics, sleep, and logging instead of --stress-test",
+    )
+    parser.add_argument(
         "--no-close-window",
         action="store_true",
         help=(
-            "accepted for compatibility; stress runs are headless and do not open a window"
+            "accepted for compatibility; use --graphics to open the sandbox window"
         ),
     )
     return parser.parse_args()
@@ -555,9 +560,10 @@ def render_mission(size, terrain, robot_starts, payloads, network):
     return "\n".join(lines) + "\n"
 
 
-def run_sandbox(sandbox, timeout_seconds):
+def run_sandbox(sandbox, timeout_seconds, graphics):
+    command = [str(sandbox)] if graphics else [str(sandbox), "--stress-test"]
     proc = subprocess.Popen(
-        [str(sandbox), "--stress-test"],
+        command,
         cwd=REPO_ROOT,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -595,7 +601,7 @@ def run_sandbox(sandbox, timeout_seconds):
         time.sleep(0.2)
 
 
-def save_failure(failure_dir, iteration, mission, run_result, mission_path):
+def save_failure(failure_dir, iteration, mission, run_result, mission_path, log_path):
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     run_dir = failure_dir / f"{timestamp}_iter_{iteration:06d}_{run_result['status']}"
     run_dir.mkdir(parents=True, exist_ok=False)
@@ -605,9 +611,12 @@ def save_failure(failure_dir, iteration, mission, run_result, mission_path):
         json.dumps(mission.metadata, indent=2, sort_keys=True) + "\n"
     )
 
-    (run_dir / "simulation.log.disabled").write_text(
-        "Sandbox logging is disabled during stress testing.\n"
-    )
+    if log_path.exists():
+        shutil.copy2(log_path, run_dir / "simulation.log")
+    else:
+        (run_dir / "simulation.log.disabled").write_text(
+            "Sandbox logging is disabled during stress testing.\n"
+        )
 
     (run_dir / "run_output.txt").write_text(
         "status: {status}\nreturn_code: {return_code}\n"
@@ -669,6 +678,7 @@ def main():
             run_result = run_sandbox(
                 args.sandbox,
                 args.timeout,
+                args.graphics,
             )
 
             if run_result["status"] != "success":
@@ -678,6 +688,7 @@ def main():
                     mission,
                     run_result,
                     args.mission_path,
+                    args.log_path,
                 )
                 print(
                     f"Stopped at iteration {iteration}: {run_result['status']}. "
