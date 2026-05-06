@@ -1188,8 +1188,8 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
             for (int i = path.size() - 1; i > 0; i--) {
                 std::cout << std::to_string(i) << std::endl; 
                 if (pos2PayloadIds.find(path[i]) == pos2PayloadIds.end() && 
-                    std::cout << "path index = " + std::to_string(i) << std::endl; 
                     path[i] != robot->getBasePos()) {
+                    std::cout << "path index = " + std::to_string(i) << std::endl; 
                     path.erase(path.begin() + i + 1, path.end()); 
                     break; 
                 }
