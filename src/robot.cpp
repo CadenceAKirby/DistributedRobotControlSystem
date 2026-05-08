@@ -304,6 +304,9 @@ void processMessages(Robot* robot) {
                         }
                     }
                 }
+                if (!positiveAck) {
+                    return; 
+                }
 
                 // If we are in lease staging and we are going to ack a lease that conlicts 
                 // with our lease attempt we need to kill our attempt

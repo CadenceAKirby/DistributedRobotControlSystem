@@ -11,7 +11,7 @@ static const double NETWORK_MARGIN_TICKS = 5.0;
 static const double WORST_CASE_CLOCK_DRIFT_DELTA = 0.01; 
 static const int PAYLOAD_POSITION_SEND_TICKS = 5; 
 static const int RESEND_COUNT = 3;
-static const int BACKOFF_TICKS = 5; 
+static const int BACKOFF_TICKS = 10; 
 
 struct Position {
     int row;

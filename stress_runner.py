@@ -2,10 +2,14 @@
 import argparse
 import json
 import math
+import os
+import queue
 import random
 import shutil
 import subprocess
 import sys
+import tempfile
+import threading
 import time
 from collections import deque
 from dataclasses import dataclass
@@ -16,6 +20,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent
 DEFAULT_MISSION_PATH = REPO_ROOT / "src" / "mission.yaml"
 DEFAULT_LOG_PATH = REPO_ROOT / "simulation.log"
+ROBOT_TREE_PATH = REPO_ROOT / "src" / "RobotTree.xml"
 DEFAULT_SEED = 12345
 
 
@@ -23,6 +28,14 @@ DEFAULT_SEED = 12345
 class Mission:
     text: str
     metadata: dict
+
+
+@dataclass(frozen=True)
+class WorkerPaths:
+    worker_id: int
+    root: Path
+    mission_path: Path
+    log_path: Path
 
 
 def parse_args():
@@ -35,6 +48,11 @@ def parse_args():
         type=int,
         default=DEFAULT_SEED,
         help=f"seed for the mission generator; defaults to {DEFAULT_SEED}",
+    )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        help="number of parallel sandbox workers to run; defaults to CPU count capped by n",
     )
     parser.add_argument(
         "--timeout",
@@ -52,13 +70,13 @@ def parse_args():
         "--mission-path",
         type=Path,
         default=DEFAULT_MISSION_PATH,
-        help="temporary mission.yaml path used by sandbox",
+        help="compatibility option; sandbox currently always loads src/mission.yaml",
     )
     parser.add_argument(
         "--log-path",
         type=Path,
         default=DEFAULT_LOG_PATH,
-        help="simulation log path to clear and restore; sandbox logging is disabled during stress runs",
+        help="compatibility option; sandbox currently always writes simulation.log in its working directory",
     )
     parser.add_argument(
         "--failure-dir",
@@ -560,11 +578,11 @@ def render_mission(size, terrain, robot_starts, payloads, network):
     return "\n".join(lines) + "\n"
 
 
-def run_sandbox(sandbox, timeout_seconds, graphics):
+def run_sandbox(sandbox, timeout_seconds, graphics, cwd, stop_event=None):
     command = [str(sandbox)] if graphics else [str(sandbox), "--stress-test"]
     proc = subprocess.Popen(
         command,
-        cwd=REPO_ROOT,
+        cwd=cwd,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -579,6 +597,20 @@ def run_sandbox(sandbox, timeout_seconds, graphics):
             return {
                 "status": "success" if return_code == 0 else "failed",
                 "return_code": return_code,
+                "stdout": stdout,
+                "stderr": stderr,
+            }
+
+        if stop_event is not None and stop_event.is_set():
+            proc.terminate()
+            try:
+                stdout, stderr = proc.communicate(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                stdout, stderr = proc.communicate()
+            return {
+                "status": "cancelled",
+                "return_code": None,
                 "stdout": stdout,
                 "stderr": stderr,
             }
@@ -629,6 +661,194 @@ def save_failure(failure_dir, iteration, mission, run_result, mission_path, log_
     return run_dir
 
 
+def create_worker_paths(worker_root, mission_relpath, log_relpath, worker_id):
+    worker_root.mkdir(parents=True, exist_ok=True)
+
+    robot_tree_dest = worker_root / "src" / "RobotTree.xml"
+    robot_tree_dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROBOT_TREE_PATH, robot_tree_dest)
+
+    mission_path = worker_root / mission_relpath
+    mission_path.parent.mkdir(parents=True, exist_ok=True)
+
+    log_path = worker_root / log_relpath
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+
+    return WorkerPaths(worker_id, worker_root, mission_path, log_path)
+
+
+def worker_loop(
+    worker_paths,
+    sandbox,
+    timeout_seconds,
+    graphics,
+    task_queue,
+    result_queue,
+    stop_event,
+):
+    while not stop_event.is_set():
+        try:
+            mission = task_queue.get_nowait()
+        except queue.Empty:
+            return
+
+        worker_paths.mission_path.write_text(mission.text)
+        worker_paths.log_path.unlink(missing_ok=True)
+
+        run_result = run_sandbox(
+            sandbox,
+            timeout_seconds,
+            graphics,
+            worker_paths.root,
+            stop_event,
+        )
+
+        if run_result["status"] == "cancelled":
+            return
+
+        result_queue.put(
+            {
+                "worker_id": worker_paths.worker_id,
+                "mission": mission,
+                "run_result": run_result,
+                "mission_path": worker_paths.mission_path,
+                "log_path": worker_paths.log_path,
+            }
+        )
+
+        if run_result["status"] != "success":
+            return
+
+
+def print_success_message(success_count, total_count, mission):
+    print(
+        "success test {test_number}/{test_count}: iteration={iteration}, pattern={pattern}, robots={robots}, "
+        "payloads={payloads}, stacked_goals={stacked_goals}, "
+        "stacked_starts={stacked_starts}, network={network}".format(
+            test_number=success_count,
+            test_count=total_count,
+            iteration=mission.metadata["iteration"],
+            pattern=mission.metadata["terrain"]["pattern"],
+            robots=mission.metadata["robot_count"],
+            payloads=mission.metadata["payload_count"],
+            stacked_goals=mission.metadata["stacked_goals"],
+            stacked_starts=mission.metadata["stacked_starts"],
+            network=mission.metadata["network"]["profile"],
+        ),
+        flush=True,
+    )
+
+
+def generate_missions(n, seed):
+    rng = random.Random(seed)
+    stacked_goal_count = max(1, math.ceil(n * 0.25))
+    stacked_start_count = max(1, math.ceil(n * 0.25))
+    stacked_goal_iterations = set(rng.sample(range(n), stacked_goal_count))
+    stacked_start_iterations = set(rng.sample(range(n), stacked_start_count))
+
+    missions = []
+    for iteration in range(n):
+        missions.append(
+            generate_mission(
+                iteration,
+                iteration in stacked_goal_iterations,
+                iteration in stacked_start_iterations,
+                rng,
+            )
+        )
+
+    return missions, stacked_goal_iterations, stacked_start_iterations
+
+
+def run_missions_in_parallel(args, missions):
+    mission_relpath = Path("src/mission.yaml")
+    log_relpath = Path("simulation.log")
+    task_queue = queue.Queue()
+    result_queue = queue.Queue()
+    stop_event = threading.Event()
+    worker_count = min(args.workers, len(missions))
+
+    for mission in missions:
+        task_queue.put(mission)
+
+    with tempfile.TemporaryDirectory(prefix="stress_runner_") as temp_dir:
+        workers_root = Path(temp_dir)
+        worker_threads = []
+
+        for worker_id in range(worker_count):
+            worker_paths = create_worker_paths(
+                workers_root / f"worker_{worker_id:02d}",
+                mission_relpath,
+                log_relpath,
+                worker_id,
+            )
+            thread = threading.Thread(
+                target=worker_loop,
+                args=(
+                    worker_paths,
+                    args.sandbox,
+                    args.timeout,
+                    args.graphics,
+                    task_queue,
+                    result_queue,
+                    stop_event,
+                ),
+                name=f"stress-worker-{worker_id}",
+                daemon=True,
+            )
+            thread.start()
+            worker_threads.append(thread)
+
+        success_count = 0
+        failure_result = None
+
+        while success_count < len(missions):
+            try:
+                result = result_queue.get(timeout=0.2)
+            except queue.Empty:
+                if not any(thread.is_alive() for thread in worker_threads):
+                    break
+                continue
+
+            if result["run_result"]["status"] != "success":
+                failure_result = result
+                stop_event.set()
+                break
+
+            success_count += 1
+            print_success_message(success_count, len(missions), result["mission"])
+
+        stop_event.set()
+        for thread in worker_threads:
+            thread.join()
+
+        if failure_result is not None:
+            run_dir = save_failure(
+                args.failure_dir,
+                failure_result["mission"].metadata["iteration"],
+                failure_result["mission"],
+                failure_result["run_result"],
+                failure_result["mission_path"],
+                failure_result["log_path"],
+            )
+            print(
+                "Stopped at iteration {iteration}: {status}. Saved mission and run output to {run_dir}".format(
+                    iteration=failure_result["mission"].metadata["iteration"],
+                    status=failure_result["run_result"]["status"],
+                    run_dir=run_dir,
+                )
+            )
+            return 1
+
+        if success_count != len(missions):
+            raise RuntimeError(
+                f"expected {len(missions)} completed missions but only saw {success_count} results"
+            )
+
+    print(f"Completed all {args.n} stress tests without failure.")
+    return 0
+
+
 def validate_args(args):
     args.sandbox = repo_relative(args.sandbox)
     args.mission_path = repo_relative(args.mission_path)
@@ -639,9 +859,25 @@ def validate_args(args):
         raise ValueError("n must be at least 1")
     if args.timeout <= 0:
         raise ValueError("--timeout must be positive")
+    if args.workers is None:
+        default_workers = min(args.n, os.cpu_count() or 1)
+        args.workers = 1 if args.graphics else max(1, default_workers)
+    if args.workers < 1:
+        raise ValueError("--workers must be at least 1")
+    args.workers = min(args.workers, args.n)
+    if args.graphics and args.workers != 1:
+        raise ValueError("--graphics requires --workers 1")
+    if args.mission_path != DEFAULT_MISSION_PATH:
+        raise ValueError("--mission-path must remain src/mission.yaml because sandbox hardcodes it")
+    if args.log_path != DEFAULT_LOG_PATH:
+        raise ValueError("--log-path must remain simulation.log because sandbox hardcodes it")
     if not args.sandbox.exists():
         raise FileNotFoundError(
             f"{args.sandbox} does not exist. Build the simulator first, for example with make."
+        )
+    if not ROBOT_TREE_PATH.exists():
+        raise FileNotFoundError(
+            f"{ROBOT_TREE_PATH} does not exist. Build or restore the simulator assets first."
         )
 
 
@@ -649,76 +885,19 @@ def main():
     args = parse_args()
     validate_args(args)
 
-    rng = random.Random(args.seed)
-    stacked_goal_count = max(1, math.ceil(args.n * 0.25))
-    stacked_start_count = max(1, math.ceil(args.n * 0.25))
-    stacked_goal_iterations = set(rng.sample(range(args.n), stacked_goal_count))
-    stacked_start_iterations = set(rng.sample(range(args.n), stacked_start_count))
-    original_mission = backup_file(args.mission_path)
-    original_log = backup_file(args.log_path)
+    missions, stacked_goal_iterations, stacked_start_iterations = generate_missions(
+        args.n,
+        args.seed,
+    )
 
     print(
         f"Running {args.n} stress tests with generator seed {args.seed}. "
         f"{len(stacked_goal_iterations)} missions will include stacked payload goals, "
-        f"and {len(stacked_start_iterations)} missions will include stacked payload starts."
+        f"and {len(stacked_start_iterations)} missions will include stacked payload starts. "
+        f"Using {args.workers} worker(s)."
     )
 
-    try:
-        for iteration in range(args.n):
-            mission = generate_mission(
-                iteration,
-                iteration in stacked_goal_iterations,
-                iteration in stacked_start_iterations,
-                rng,
-            )
-            args.mission_path.parent.mkdir(parents=True, exist_ok=True)
-            args.mission_path.write_text(mission.text)
-            args.log_path.unlink(missing_ok=True)
-
-            run_result = run_sandbox(
-                args.sandbox,
-                args.timeout,
-                args.graphics,
-            )
-
-            if run_result["status"] != "success":
-                run_dir = save_failure(
-                    args.failure_dir,
-                    iteration,
-                    mission,
-                    run_result,
-                    args.mission_path,
-                    args.log_path,
-                )
-                print(
-                    f"Stopped at iteration {iteration}: {run_result['status']}. "
-                    f"Saved mission and run output to {run_dir}"
-                )
-                return 1
-
-            args.log_path.unlink(missing_ok=True)
-            print(
-                "success test {test_number}/{test_count}: iteration={iteration}, pattern={pattern}, robots={robots}, "
-                "payloads={payloads}, stacked_goals={stacked_goals}, "
-                "stacked_starts={stacked_starts}, network={network}".format(
-                    test_number=iteration + 1,
-                    test_count=args.n,
-                    iteration=iteration,
-                    pattern=mission.metadata["terrain"]["pattern"],
-                    robots=mission.metadata["robot_count"],
-                    payloads=mission.metadata["payload_count"],
-                    stacked_goals=mission.metadata["stacked_goals"],
-                    stacked_starts=mission.metadata["stacked_starts"],
-                    network=mission.metadata["network"]["profile"],
-                ),
-                flush=True,
-            )
-
-        print(f"Completed all {args.n} stress tests without failure.")
-        return 0
-    finally:
-        restore_file(args.mission_path, original_mission)
-        restore_file(args.log_path, original_log)
+    return run_missions_in_parallel(args, missions)
 
 
 if __name__ == "__main__":
