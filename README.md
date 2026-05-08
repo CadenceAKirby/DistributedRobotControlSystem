@@ -60,5 +60,3 @@ Bug: a payload needs to move one square away, but its preceding layer is not in 
 Bug: oscillating between intermediate dropoff positions. 
 
 TODO: right now I believe my protocol assumes that we never stack payloads in intermediate states (verify this). However since robots can have outdated payload information this is not always true. If we want to enforce this invariant it has to be done on the fly and not during lease acquisition
-
-TODO: potential big problem: I decreased the sleep time and added some print statements and a broken run changed. This should not happen all runs should be the same regardless of sleep time. Oh boy I reverted the sleep time and the broken run doesn't break. The only difference should be a couple of terminal prints. 

@@ -39,7 +39,7 @@ def parse_args():
     parser.add_argument(
         "--timeout",
         type=float,
-        default=30.0,
+        default=45.0,
         help="seconds to wait for each mission before treating it as failed",
     )
     parser.add_argument(

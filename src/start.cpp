@@ -963,8 +963,9 @@ int main(int argc, char* argv[]) {
                 float y = payloadState.payload.currPos.row * gridWorld.getCellSize() +
                           gridWorld.getCellSize() * 0.25f;
                 boxShape.setPosition(x, y);
+                
                 if (payloadState.payload.goalLayer != payloadState.payload.currLayer || 
-                    payloadState.payload.goalPos != payloadState.payload.currPos) {
+                     payloadState.payload.goalPos != payloadState.payload.currPos) {
                         // std::cout << "currPos: (" + std::to_string(payloadState.payload.currPos.col)
                         // + ", " + std::to_string(payloadState.payload.currPos.row) + ")" << std::endl; 
                         // std::cout << "goalPos: (" + std::to_string(payloadState.payload.goalPos.col)
