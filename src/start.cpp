@@ -55,11 +55,14 @@ struct RuntimeConfig {
     bool showHelp;
     bool renderWindow;
     bool loggingEnabled;
+    std::optional<int> stallTimeoutTicks;
 };
 
 constexpr const char* SANDBOX_USAGE =
     "Usage: ./sandbox [mission_number] [--no-sleep] [--headless] [--no-log] "
-    "[--stress-test] [--stress-failure] [--help]";
+    "[--stress-test] [--stress-failure] [--stall-timeout-ticks N] [--help]";
+
+constexpr int SANDBOX_STALL_TIMEOUT_EXIT_CODE = 124;
 
 void printSandboxHelp(std::ostream& out) {
     out << SANDBOX_USAGE << "\n\n"
@@ -71,6 +74,8 @@ void printSandboxHelp(std::ostream& out) {
         << "  --no-log           Disable simulation.log output.\n"
         << "  --stress-test      Run headless, without sleeping, and without simulation logging.\n"
         << "  --stress-failure   Load the newest stress_failures/*/mission.yaml file.\n"
+        << "  --stall-timeout-ticks N\n"
+        << "                     Exit with a timeout if no payload position/layer changes for N ticks.\n"
         << "  -h, -help, --help  Show this help text and exit.\n";
 }
 
@@ -244,6 +249,25 @@ bool isMissionCompleteFromWorldState(const std::vector<PayloadState>& payloadSta
     }
 
     return true;
+}
+
+bool didAnyPayloadMove(const std::vector<PayloadState>& previousPayloadStates,
+                       const std::vector<PayloadState>& currentPayloadStates) {
+    for (const PayloadState& currentPayloadState : currentPayloadStates) {
+        const PayloadState* previousPayloadState = findPayloadStateById(
+            previousPayloadStates,
+            currentPayloadState.payload.id);
+        if (previousPayloadState == nullptr) {
+            continue;
+        }
+
+        if (previousPayloadState->payload.currPos != currentPayloadState.payload.currPos ||
+            previousPayloadState->payload.currLayer != currentPayloadState.payload.currLayer) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 void robotPayloadSensorUpdate(std::vector<Robot>& robots, 
@@ -609,7 +633,7 @@ void deliverDueMessages(
 }
 
 RuntimeConfig getRuntimeConfigFromArgs(int argc, char* argv[]) {
-    RuntimeConfig config{"src/mission.yaml", true, false, true, true};
+    RuntimeConfig config{"src/mission.yaml", true, false, true, true, std::nullopt};
     std::optional<std::string> missionNumber;
     bool useLatestStressFailure = false;
 
@@ -644,6 +668,26 @@ RuntimeConfig getRuntimeConfigFromArgs(int argc, char* argv[]) {
 
         if (arg == "--stress-failure") {
             useLatestStressFailure = true;
+            continue;
+        }
+
+        if (arg == "--stall-timeout-ticks") {
+            if (i + 1 >= argc) {
+                throw std::runtime_error(SANDBOX_USAGE);
+            }
+
+            const std::string value = argv[++i];
+            if (value.empty() ||
+                value.find_first_not_of("0123456789") != std::string::npos) {
+                throw std::runtime_error(SANDBOX_USAGE);
+            }
+
+            const int stallTimeoutTicks = std::stoi(value);
+            if (stallTimeoutTicks <= 0) {
+                throw std::runtime_error(SANDBOX_USAGE);
+            }
+
+            config.stallTimeoutTicks = stallTimeoutTicks;
             continue;
         }
 
@@ -696,6 +740,10 @@ int main(int argc, char* argv[]) {
             (runtimeConfig.renderWindow ? "true" : "false"));
     logLine(std::string("logging enabled=") +
             (runtimeConfig.loggingEnabled ? "true" : "false"));
+    if (runtimeConfig.stallTimeoutTicks.has_value()) {
+        logLine("stall timeout ticks=" +
+                std::to_string(runtimeConfig.stallTimeoutTicks.value()));
+    }
     YAML::Node mission = YAML::LoadFile(missionPath);
     const NetworkConfig networkConfig = loadNetworkConfig(mission);
     logLine("network config dropRate=" + std::to_string(networkConfig.dropRate) +
@@ -835,6 +883,7 @@ int main(int argc, char* argv[]) {
     int nextNetworkSequenceNumber = 0;
     std::mt19937 networkRng(networkConfig.seed);
     std::vector<ScheduledMessage> network;
+    int lastPayloadMoveTick = 0;
 
     bool missionComplete = false; 
 
@@ -896,6 +945,17 @@ int main(int argc, char* argv[]) {
         }
 
         syncCarriedPayloadPositions(payloadStates, robots);
+        const bool payloadMoved = didAnyPayloadMove(previousPayloadStates, payloadStates);
+        if (payloadMoved) {
+            lastPayloadMoveTick = simulationTick;
+        } else if (!missionComplete && runtimeConfig.stallTimeoutTicks.has_value() &&
+                   simulationTick - lastPayloadMoveTick >=
+                       runtimeConfig.stallTimeoutTicks.value()) {
+            std::cerr << "timeout: no payload movement for "
+                      << runtimeConfig.stallTimeoutTicks.value()
+                      << " ticks" << std::endl;
+            return SANDBOX_STALL_TIMEOUT_EXIT_CODE;
+        }
 
         if (runtimeConfig.renderWindow) {
             sf::RenderWindow& renderWindow = *window;

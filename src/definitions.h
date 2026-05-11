@@ -11,7 +11,7 @@ static const double NETWORK_MARGIN_TICKS = 5.0;
 static const double WORST_CASE_CLOCK_DRIFT_DELTA = 0.01; 
 static const int PAYLOAD_POSITION_SEND_TICKS = 5; 
 static const int RESEND_COUNT = 3;
-static const int BACKOFF_TICKS = 10; 
+static const int BACKOFF_TICKS = 8; 
 
 struct Position {
     int row;
@@ -52,6 +52,7 @@ struct Lease {
     const int payloadPickupPosIdx; // Is -1 if we don't care about it
     const double duration;
     double timeLeft;  
+    int payloadId;
 
     bool operator==(const Lease& other) const {
         return positions == other.positions;
@@ -82,6 +83,7 @@ struct LeaseAttempt {
     Lease lease; 
     // ids of robots who have acked this lease
     std::unordered_set<int> acks; 
+    std::unordered_set<int> nacks; 
     int payloadId; // Which payload we are going after
 };
 

@@ -40,18 +40,12 @@ Original design: robots greedily take leases that minimize total trip distance. 
 Design decision: terminate lease message or just try to acquire a new lease and let other robots deduce that the previous lease has been terminated. Decided to explicitly terminate lease. 
 Problem with second approach: Say robot A is done with lease 1 and tries to acquire lease 2, which would let robot B know that 1 is done. However, B may not ack for 2 because it contradicts with 1. Therefore, B won't find out that 1 is done until it times out. 
 
-TODO: need to process lease requests in certain order (if we have two conflicting leases which 
-one should get the affirmative ack?)
 TODO: replace runtime errors with more lively behavior
-TODO: payload starts out at right position wrong layer
- - Right now using sensor data is incorrect because that is sensor data from where
-  - robot starts
-TODO: payloads start stacked out of order (we need to unload from top down)
-TODO: when we load we need to make sure we are loading from the top 
-TODO: when we drop off a carry how is layering resolved
-TODO: make sure start.cpp throws error if we move a payload that has another payload on top of it
-TODO: If the preceding layer for a payload is not there, get as close as possible by tracing the halfway path and finding an empty square to drop it off at. 
-TODO: speedup mass testing by restricting logging and window rendering
+
+Optimization: robots deal with multiple payloads in one lease
+Code cleanup: make known lease not store a lease because lease stores extra things we dont need 
+and don't have in known leases. 
+
 
 Bug: if payload starts at wrong layer but right position we need to move it off of that position temporarily. 
 Bug: we greedily narrow down to one payload candidate, but if that payload candidate cannot be moved yet due to a layering blocking, no progress will be made. This happened specifically when a payload needed to move just one position. This distance was so short that all robots tried to go after this lease because it was the shortest result from the search. First attempt solution: integrate these checks during candidate selection. The chosen candidate should have its destination spot open and ready to receive
@@ -60,3 +54,8 @@ Bug: a payload needs to move one square away, but its preceding layer is not in 
 Bug: oscillating between intermediate dropoff positions. 
 
 TODO: right now I believe my protocol assumes that we never stack payloads in intermediate states (verify this). However since robots can have outdated payload information this is not always true. If we want to enforce this invariant it has to be done on the fly and not during lease acquisition
+
+Bug: killing lease on one negative ack lets stale data hinder lease acquisition and led to deadlock
+Fix: only kill lease on majority nacks
+
+Bug: Intermediate staging areas creating cycles where no payload can be moved. Solution: don't stage payloads at spots that will end up being goal positions for any payload. 

@@ -22,6 +22,7 @@ BT::Tree createRobotBT(Robot& robot, Position basePos) {
     factory.registerNodeType<IsLoadTask>("IsLoadTask");
     factory.registerNodeType<IsLeaseStagingTask>("IsLeaseStagingTask");
     factory.registerNodeType<IsLeasePendingTask>("IsLeasePendingTask");
+    factory.registerNodeType<IsLeasePendingPeriodLive>("IsLeasePendingPeriodLive");
     factory.registerNodeType<IsCarryTask>("IsCarryTask");
     factory.registerNodeType<IsNextPosOpenForCarry>("IsNextPosOpenForCarry");
     factory.registerNodeType<IsCarryComplete>("IsCarryComplete");

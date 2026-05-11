@@ -22,6 +22,7 @@ DEFAULT_MISSION_PATH = REPO_ROOT / "src" / "mission.yaml"
 DEFAULT_LOG_PATH = REPO_ROOT / "simulation.log"
 ROBOT_TREE_PATH = REPO_ROOT / "src" / "RobotTree.xml"
 DEFAULT_SEED = 12345
+SANDBOX_STALL_TIMEOUT_EXIT_CODE = 124
 
 
 @dataclass(frozen=True)
@@ -56,9 +57,9 @@ def parse_args():
     )
     parser.add_argument(
         "--timeout",
-        type=float,
-        default=45.0,
-        help="seconds to wait for each mission before treating it as failed",
+        type=int,
+        default=200,
+        help="ticks with no payload movement before treating a mission as timed out",
     )
     parser.add_argument(
         "--sandbox",
@@ -578,8 +579,11 @@ def render_mission(size, terrain, robot_starts, payloads, network):
     return "\n".join(lines) + "\n"
 
 
-def run_sandbox(sandbox, timeout_seconds, graphics, cwd, stop_event=None):
-    command = [str(sandbox)] if graphics else [str(sandbox), "--stress-test"]
+def run_sandbox(sandbox, stall_timeout_ticks, graphics, cwd, stop_event=None):
+    command = [str(sandbox)]
+    if not graphics:
+        command.append("--stress-test")
+    command.extend(["--stall-timeout-ticks", str(stall_timeout_ticks)])
     proc = subprocess.Popen(
         command,
         cwd=cwd,
@@ -588,14 +592,18 @@ def run_sandbox(sandbox, timeout_seconds, graphics, cwd, stop_event=None):
         text=True,
     )
 
-    deadline = time.monotonic() + timeout_seconds
-
     while True:
         return_code = proc.poll()
         if return_code is not None:
             stdout, stderr = proc.communicate()
             return {
-                "status": "success" if return_code == 0 else "failed",
+                "status": (
+                    "success"
+                    if return_code == 0
+                    else "timeout"
+                    if return_code == SANDBOX_STALL_TIMEOUT_EXIT_CODE
+                    else "failed"
+                ),
                 "return_code": return_code,
                 "stdout": stdout,
                 "stderr": stderr,
@@ -610,21 +618,6 @@ def run_sandbox(sandbox, timeout_seconds, graphics, cwd, stop_event=None):
                 stdout, stderr = proc.communicate()
             return {
                 "status": "cancelled",
-                "return_code": None,
-                "stdout": stdout,
-                "stderr": stderr,
-            }
-
-        now = time.monotonic()
-        if now >= deadline:
-            proc.terminate()
-            try:
-                stdout, stderr = proc.communicate(timeout=5)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                stdout, stderr = proc.communicate()
-            return {
-                "status": "timeout",
                 "return_code": None,
                 "stdout": stdout,
                 "stderr": stderr,
@@ -680,7 +673,7 @@ def create_worker_paths(worker_root, mission_relpath, log_relpath, worker_id):
 def worker_loop(
     worker_paths,
     sandbox,
-    timeout_seconds,
+    stall_timeout_ticks,
     graphics,
     task_queue,
     result_queue,
@@ -697,7 +690,7 @@ def worker_loop(
 
         run_result = run_sandbox(
             sandbox,
-            timeout_seconds,
+            stall_timeout_ticks,
             graphics,
             worker_paths.root,
             stop_event,

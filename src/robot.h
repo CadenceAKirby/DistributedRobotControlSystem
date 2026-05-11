@@ -72,6 +72,7 @@ public:
     int getGlobalTickCount() const {return globalTickCount;}
     bool inboxEmpty() {return inbox.empty();}
     void clearOutbox() {outbox.clear();}
+    void sortInboxBySenderId();
     const robotnet::RobotMessage getNextInboxMsg() {
         robotnet::RobotMessage msg = inbox.back();
         inbox.pop_back();
@@ -355,6 +356,18 @@ public:
 class IsLeasePendingTask : public BT::ConditionNode {
 public:
     IsLeasePendingTask(const std::string& name, const BT::NodeConfig& config)
+        : BT::ConditionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class IsLeasePendingPeriodLive : public BT::ConditionNode {
+public:
+    IsLeasePendingPeriodLive(const std::string& name, const BT::NodeConfig& config)
         : BT::ConditionNode(name, config) {}
 
     static BT::PortsList providedPorts() {
