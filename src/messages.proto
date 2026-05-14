@@ -24,14 +24,20 @@ message Position {
 message LeaseRequest {
     int32 lease_id = 1;
     repeated Position positions = 2;
-    int32 lease_time = 3;
+    double lease_time = 3;
+    int32 payload_pos_idx = 4;
+    int32 payload_id = 5; 
+    int32 duration = 6;
 }
 
 message LeaseInfo {
   int32 holder_robot_id = 1;
   int32 lease_id = 2;
-  int32 lease_time = 3;
-  repeated Position positions = 5;
+  double lease_time = 3;
+  int32 payload_pos_idx = 4;
+  int32 payload_id = 5; 
+  int32 duration = 6;
+  repeated Position positions = 7;
 }
 
 

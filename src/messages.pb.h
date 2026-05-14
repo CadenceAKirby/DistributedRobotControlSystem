@@ -672,7 +672,10 @@ class LeaseRequest final :
   enum : int {
     kPositionsFieldNumber = 2,
     kLeaseIdFieldNumber = 1,
+    kPayloadPosIdxFieldNumber = 4,
     kLeaseTimeFieldNumber = 3,
+    kPayloadIdFieldNumber = 5,
+    kDurationFieldNumber = 6,
   };
   // repeated .robotnet.Position positions = 2;
   int positions_size() const;
@@ -701,13 +704,40 @@ class LeaseRequest final :
   void _internal_set_lease_id(int32_t value);
   public:
 
-  // int32 lease_time = 3;
-  void clear_lease_time();
-  int32_t lease_time() const;
-  void set_lease_time(int32_t value);
+  // int32 payload_pos_idx = 4;
+  void clear_payload_pos_idx();
+  int32_t payload_pos_idx() const;
+  void set_payload_pos_idx(int32_t value);
   private:
-  int32_t _internal_lease_time() const;
-  void _internal_set_lease_time(int32_t value);
+  int32_t _internal_payload_pos_idx() const;
+  void _internal_set_payload_pos_idx(int32_t value);
+  public:
+
+  // double lease_time = 3;
+  void clear_lease_time();
+  double lease_time() const;
+  void set_lease_time(double value);
+  private:
+  double _internal_lease_time() const;
+  void _internal_set_lease_time(double value);
+  public:
+
+  // int32 payload_id = 5;
+  void clear_payload_id();
+  int32_t payload_id() const;
+  void set_payload_id(int32_t value);
+  private:
+  int32_t _internal_payload_id() const;
+  void _internal_set_payload_id(int32_t value);
+  public:
+
+  // int32 duration = 6;
+  void clear_duration();
+  int32_t duration() const;
+  void set_duration(int32_t value);
+  private:
+  int32_t _internal_duration() const;
+  void _internal_set_duration(int32_t value);
   public:
 
   // @@protoc_insertion_point(class_scope:robotnet.LeaseRequest)
@@ -720,7 +750,10 @@ class LeaseRequest final :
   struct Impl_ {
     ::PROTOBUF_NAMESPACE_ID::RepeatedPtrField< ::robotnet::Position > positions_;
     int32_t lease_id_;
-    int32_t lease_time_;
+    int32_t payload_pos_idx_;
+    double lease_time_;
+    int32_t payload_id_;
+    int32_t duration_;
     mutable ::PROTOBUF_NAMESPACE_ID::internal::CachedSize _cached_size_;
   };
   union { Impl_ _impl_; };
@@ -849,12 +882,15 @@ class LeaseInfo final :
   // accessors -------------------------------------------------------
 
   enum : int {
-    kPositionsFieldNumber = 5,
+    kPositionsFieldNumber = 7,
     kHolderRobotIdFieldNumber = 1,
     kLeaseIdFieldNumber = 2,
     kLeaseTimeFieldNumber = 3,
+    kPayloadPosIdxFieldNumber = 4,
+    kPayloadIdFieldNumber = 5,
+    kDurationFieldNumber = 6,
   };
-  // repeated .robotnet.Position positions = 5;
+  // repeated .robotnet.Position positions = 7;
   int positions_size() const;
   private:
   int _internal_positions_size() const;
@@ -890,13 +926,40 @@ class LeaseInfo final :
   void _internal_set_lease_id(int32_t value);
   public:
 
-  // int32 lease_time = 3;
+  // double lease_time = 3;
   void clear_lease_time();
-  int32_t lease_time() const;
-  void set_lease_time(int32_t value);
+  double lease_time() const;
+  void set_lease_time(double value);
   private:
-  int32_t _internal_lease_time() const;
-  void _internal_set_lease_time(int32_t value);
+  double _internal_lease_time() const;
+  void _internal_set_lease_time(double value);
+  public:
+
+  // int32 payload_pos_idx = 4;
+  void clear_payload_pos_idx();
+  int32_t payload_pos_idx() const;
+  void set_payload_pos_idx(int32_t value);
+  private:
+  int32_t _internal_payload_pos_idx() const;
+  void _internal_set_payload_pos_idx(int32_t value);
+  public:
+
+  // int32 payload_id = 5;
+  void clear_payload_id();
+  int32_t payload_id() const;
+  void set_payload_id(int32_t value);
+  private:
+  int32_t _internal_payload_id() const;
+  void _internal_set_payload_id(int32_t value);
+  public:
+
+  // int32 duration = 6;
+  void clear_duration();
+  int32_t duration() const;
+  void set_duration(int32_t value);
+  private:
+  int32_t _internal_duration() const;
+  void _internal_set_duration(int32_t value);
   public:
 
   // @@protoc_insertion_point(class_scope:robotnet.LeaseInfo)
@@ -910,7 +973,10 @@ class LeaseInfo final :
     ::PROTOBUF_NAMESPACE_ID::RepeatedPtrField< ::robotnet::Position > positions_;
     int32_t holder_robot_id_;
     int32_t lease_id_;
-    int32_t lease_time_;
+    double lease_time_;
+    int32_t payload_pos_idx_;
+    int32_t payload_id_;
+    int32_t duration_;
     mutable ::PROTOBUF_NAMESPACE_ID::internal::CachedSize _cached_size_;
   };
   union { Impl_ _impl_; };
@@ -2179,24 +2245,84 @@ LeaseRequest::positions() const {
   return _impl_.positions_;
 }
 
-// int32 lease_time = 3;
+// double lease_time = 3;
 inline void LeaseRequest::clear_lease_time() {
   _impl_.lease_time_ = 0;
 }
-inline int32_t LeaseRequest::_internal_lease_time() const {
+inline double LeaseRequest::_internal_lease_time() const {
   return _impl_.lease_time_;
 }
-inline int32_t LeaseRequest::lease_time() const {
+inline double LeaseRequest::lease_time() const {
   // @@protoc_insertion_point(field_get:robotnet.LeaseRequest.lease_time)
   return _internal_lease_time();
 }
-inline void LeaseRequest::_internal_set_lease_time(int32_t value) {
+inline void LeaseRequest::_internal_set_lease_time(double value) {
   
   _impl_.lease_time_ = value;
 }
-inline void LeaseRequest::set_lease_time(int32_t value) {
+inline void LeaseRequest::set_lease_time(double value) {
   _internal_set_lease_time(value);
   // @@protoc_insertion_point(field_set:robotnet.LeaseRequest.lease_time)
+}
+
+// int32 payload_pos_idx = 4;
+inline void LeaseRequest::clear_payload_pos_idx() {
+  _impl_.payload_pos_idx_ = 0;
+}
+inline int32_t LeaseRequest::_internal_payload_pos_idx() const {
+  return _impl_.payload_pos_idx_;
+}
+inline int32_t LeaseRequest::payload_pos_idx() const {
+  // @@protoc_insertion_point(field_get:robotnet.LeaseRequest.payload_pos_idx)
+  return _internal_payload_pos_idx();
+}
+inline void LeaseRequest::_internal_set_payload_pos_idx(int32_t value) {
+  
+  _impl_.payload_pos_idx_ = value;
+}
+inline void LeaseRequest::set_payload_pos_idx(int32_t value) {
+  _internal_set_payload_pos_idx(value);
+  // @@protoc_insertion_point(field_set:robotnet.LeaseRequest.payload_pos_idx)
+}
+
+// int32 payload_id = 5;
+inline void LeaseRequest::clear_payload_id() {
+  _impl_.payload_id_ = 0;
+}
+inline int32_t LeaseRequest::_internal_payload_id() const {
+  return _impl_.payload_id_;
+}
+inline int32_t LeaseRequest::payload_id() const {
+  // @@protoc_insertion_point(field_get:robotnet.LeaseRequest.payload_id)
+  return _internal_payload_id();
+}
+inline void LeaseRequest::_internal_set_payload_id(int32_t value) {
+  
+  _impl_.payload_id_ = value;
+}
+inline void LeaseRequest::set_payload_id(int32_t value) {
+  _internal_set_payload_id(value);
+  // @@protoc_insertion_point(field_set:robotnet.LeaseRequest.payload_id)
+}
+
+// int32 duration = 6;
+inline void LeaseRequest::clear_duration() {
+  _impl_.duration_ = 0;
+}
+inline int32_t LeaseRequest::_internal_duration() const {
+  return _impl_.duration_;
+}
+inline int32_t LeaseRequest::duration() const {
+  // @@protoc_insertion_point(field_get:robotnet.LeaseRequest.duration)
+  return _internal_duration();
+}
+inline void LeaseRequest::_internal_set_duration(int32_t value) {
+  
+  _impl_.duration_ = value;
+}
+inline void LeaseRequest::set_duration(int32_t value) {
+  _internal_set_duration(value);
+  // @@protoc_insertion_point(field_set:robotnet.LeaseRequest.duration)
 }
 
 // -------------------------------------------------------------------
@@ -2243,27 +2369,87 @@ inline void LeaseInfo::set_lease_id(int32_t value) {
   // @@protoc_insertion_point(field_set:robotnet.LeaseInfo.lease_id)
 }
 
-// int32 lease_time = 3;
+// double lease_time = 3;
 inline void LeaseInfo::clear_lease_time() {
   _impl_.lease_time_ = 0;
 }
-inline int32_t LeaseInfo::_internal_lease_time() const {
+inline double LeaseInfo::_internal_lease_time() const {
   return _impl_.lease_time_;
 }
-inline int32_t LeaseInfo::lease_time() const {
+inline double LeaseInfo::lease_time() const {
   // @@protoc_insertion_point(field_get:robotnet.LeaseInfo.lease_time)
   return _internal_lease_time();
 }
-inline void LeaseInfo::_internal_set_lease_time(int32_t value) {
+inline void LeaseInfo::_internal_set_lease_time(double value) {
   
   _impl_.lease_time_ = value;
 }
-inline void LeaseInfo::set_lease_time(int32_t value) {
+inline void LeaseInfo::set_lease_time(double value) {
   _internal_set_lease_time(value);
   // @@protoc_insertion_point(field_set:robotnet.LeaseInfo.lease_time)
 }
 
-// repeated .robotnet.Position positions = 5;
+// int32 payload_pos_idx = 4;
+inline void LeaseInfo::clear_payload_pos_idx() {
+  _impl_.payload_pos_idx_ = 0;
+}
+inline int32_t LeaseInfo::_internal_payload_pos_idx() const {
+  return _impl_.payload_pos_idx_;
+}
+inline int32_t LeaseInfo::payload_pos_idx() const {
+  // @@protoc_insertion_point(field_get:robotnet.LeaseInfo.payload_pos_idx)
+  return _internal_payload_pos_idx();
+}
+inline void LeaseInfo::_internal_set_payload_pos_idx(int32_t value) {
+  
+  _impl_.payload_pos_idx_ = value;
+}
+inline void LeaseInfo::set_payload_pos_idx(int32_t value) {
+  _internal_set_payload_pos_idx(value);
+  // @@protoc_insertion_point(field_set:robotnet.LeaseInfo.payload_pos_idx)
+}
+
+// int32 payload_id = 5;
+inline void LeaseInfo::clear_payload_id() {
+  _impl_.payload_id_ = 0;
+}
+inline int32_t LeaseInfo::_internal_payload_id() const {
+  return _impl_.payload_id_;
+}
+inline int32_t LeaseInfo::payload_id() const {
+  // @@protoc_insertion_point(field_get:robotnet.LeaseInfo.payload_id)
+  return _internal_payload_id();
+}
+inline void LeaseInfo::_internal_set_payload_id(int32_t value) {
+  
+  _impl_.payload_id_ = value;
+}
+inline void LeaseInfo::set_payload_id(int32_t value) {
+  _internal_set_payload_id(value);
+  // @@protoc_insertion_point(field_set:robotnet.LeaseInfo.payload_id)
+}
+
+// int32 duration = 6;
+inline void LeaseInfo::clear_duration() {
+  _impl_.duration_ = 0;
+}
+inline int32_t LeaseInfo::_internal_duration() const {
+  return _impl_.duration_;
+}
+inline int32_t LeaseInfo::duration() const {
+  // @@protoc_insertion_point(field_get:robotnet.LeaseInfo.duration)
+  return _internal_duration();
+}
+inline void LeaseInfo::_internal_set_duration(int32_t value) {
+  
+  _impl_.duration_ = value;
+}
+inline void LeaseInfo::set_duration(int32_t value) {
+  _internal_set_duration(value);
+  // @@protoc_insertion_point(field_set:robotnet.LeaseInfo.duration)
+}
+
+// repeated .robotnet.Position positions = 7;
 inline int LeaseInfo::_internal_positions_size() const {
   return _impl_.positions_.size();
 }

@@ -19,7 +19,7 @@
 #include "logger.h"
 
 static const int MAX_ROBOTS = 8; 
-static const auto SLEEP_TIME = std::chrono::milliseconds(1);
+static const auto SLEEP_TIME = std::chrono::milliseconds(100);
 static const double DEFAULT_MSG_DROP_RATE = 0.25;
 static const double DEFAULT_MSG_DUPLICATE_RATE = 0.25;
 static const double DEFAULT_MSG_REORDER_RATE = 0.8;
@@ -898,6 +898,7 @@ int main(int argc, char* argv[]) {
         }
 
         logLine("tick " + std::to_string(simulationTick));
+        std::cout << std::to_string(simulationTick) << std::endl; 
         const std::vector<PayloadState> previousPayloadStates = payloadStates;
         deliverDueMessages(
             network,

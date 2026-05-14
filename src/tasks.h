@@ -3,12 +3,6 @@
 #include "messages.pb.h"
 #include <variant>
 
-static const int FUEL_MAX = 100;
-// how many game ticks to perform one action (MOVE, CARRY, LOAD)
-static const int ACTION_TICKS = 6;
-static const int MSG_TICKS = ACTION_TICKS / 2; 
-static const int LEASE_PENDING_WAIT_TIME = 32; 
-
 struct Idle {};
 struct Moving {
     int tick; 

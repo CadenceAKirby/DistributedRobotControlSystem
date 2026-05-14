@@ -1,9 +1,28 @@
-Assumptions: 
-- robots can sense one block in all directions
-  => collisions can still happen if both robots move one direction forward at same time
+OVERVIEW:
 
-- clock drift is bounded to a fixed number of ticks
-   => 
+In this project, there exist a series of robots at unique start positions, and some number of stackable payloads spread out across a square map. The robots must coordinate without a central planner through a central, unreliable network (messages may be dropped, duplicated, reordered, or delayed) to move all payloads to their correct goal positions without colliding with each other. 
+
+PROTOCOL:
+
+For a robot to move to any square outside of its base position, it must acquire a time-bounded lease containing a set of positions that that robot can safely occupy as long as that lease is live. Two invariants guarantee that no two active leases will ever intersect (contain at least one identical position). 
+
+1.) In order for a robot R to acquire a lease A, a majority of robots must ack R's request to acquire A, and then reject any other request for any other intersecting leases for as long as A is active. Because two majorities must have at least one robot in common, no two robots can acquire intersecting leases. 
+
+2.) All ackers of a lease keep an independent timer for their copy of that lease. The original lease (the owner's copy) must expire before any of the ackers' copies of that lease expires. This ensures that as long as the owner's lease is active, no other robots will be able to acquire intersecting leases. 
+
+
+
+
+
+SIMULATION ASSUMPTIONS: 
+- Clock drift is bounded to known values, all robots start missions with perfectly synchronized clocks
+
+- Robots can only load the topmost payload in a stack
+
+- Robots can traverse through payloads at any time
+
+FUTURE IMPROVEMENTS
+- robots can sense one block in all directions, so if a robot dies or runs out of lease time it can safely stop until another robot comes to bring it back online. 
 
 - robots can communicate with a fool-proof method if one block away (no network issues)
   => if robot dies in the middle of a lease it should just go idle until another robot comes to help it 
@@ -59,3 +78,9 @@ Bug: killing lease on one negative ack lets stale data hinder lease acquisition 
 Fix: only kill lease on majority nacks
 
 Bug: Intermediate staging areas creating cycles where no payload can be moved. Solution: don't stage payloads at spots that will end up being goal positions for any payload. 
+
+TODO: send terminated leases? make sure we are merging to have the most recent one if so
+ - For now I am not sending terminated leases
+
+ BUG: using manhattan distance as a proxy for staging locations fails leads to stalls sometimes 
+ because it does not account for walls

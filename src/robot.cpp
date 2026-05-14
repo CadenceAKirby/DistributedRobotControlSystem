@@ -9,13 +9,46 @@
 
 namespace {
 
-int computeManhattanDistance(const Position& lhs, const Position& rhs) {
-    return std::abs(lhs.row - rhs.row) + std::abs(lhs.col - rhs.col);
-}
-
 bool isInBounds(const Position& pos, int mapSize) {
     return pos.row >= 0 && pos.row < mapSize &&
            pos.col >= 0 && pos.col < mapSize;
+}
+
+std::string formatRobotIds(const std::unordered_set<int>& robotIds) {
+    std::vector<int> sortedIds(robotIds.begin(), robotIds.end());
+    std::sort(sortedIds.begin(), sortedIds.end());
+
+    std::string result = "[";
+    for (size_t i = 0; i < sortedIds.size(); ++i) {
+        if (i > 0) {
+            result += ",";
+        }
+        result += std::to_string(sortedIds[i]);
+    }
+    result += "]";
+    return result;
+}
+
+std::string formatConflictingLeases(
+    const std::unordered_map<int, Lease>& conflictingLeases) {
+    std::vector<std::pair<int, int>> holdersAndLeaseIds;
+    holdersAndLeaseIds.reserve(conflictingLeases.size());
+    for (const auto& [holderId, lease] : conflictingLeases) {
+        holdersAndLeaseIds.push_back({holderId, lease.id});
+    }
+    std::sort(holdersAndLeaseIds.begin(), holdersAndLeaseIds.end());
+
+    std::string result = "[";
+    for (size_t i = 0; i < holdersAndLeaseIds.size(); ++i) {
+        if (i > 0) {
+            result += ",";
+        }
+        result += std::to_string(holdersAndLeaseIds[i].first);
+        result += ":";
+        result += std::to_string(holdersAndLeaseIds[i].second);
+    }
+    result += "]";
+    return result;
 }
 
 bool isGoalPositionOpenForPayload(
@@ -87,6 +120,56 @@ struct PathSearchResult {
     int halfwayRemainingDistance = std::numeric_limits<int>::max();
 };
 
+struct BfsResult {
+    std::unordered_map<Position, int> distance;
+    std::unordered_map<Position, Position> parent;
+};
+
+BfsResult runBfs(
+    const Position& start,
+    int mapSize,
+    const std::unordered_set<Position>& traversablePositions,
+    bool trackParent,
+    std::optional<Position> stopAt = std::nullopt) {
+    BfsResult result;
+    if (!isInBounds(start, mapSize) ||
+        traversablePositions.find(start) == traversablePositions.end()) {
+        return result;
+    }
+
+    std::queue<Position> frontier;
+    frontier.push(start);
+    result.distance.insert({start, 0});
+
+    const Position deltas[] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+    while (!frontier.empty()) {
+        const Position current = frontier.front();
+        frontier.pop();
+
+        if (stopAt.has_value() && current == stopAt.value()) {
+            break;
+        }
+
+        for (const Position& delta : deltas) {
+            const Position next = {current.row + delta.row, current.col + delta.col};
+            if (!isInBounds(next, mapSize) ||
+                traversablePositions.find(next) == traversablePositions.end() ||
+                result.distance.find(next) != result.distance.end()) {
+                continue;
+            }
+
+            if (trackParent) {
+                result.parent.insert({next, current});
+            }
+            result.distance.insert({next, result.distance.at(current) + 1});
+            frontier.push(next);
+        }
+    }
+
+    return result;
+}
+
 // TODO: make sure end result of halfway endpoint is 
 PathSearchResult buildPathTowardGoal(
     const Position& start,
@@ -103,48 +186,39 @@ PathSearchResult buildPathTowardGoal(
         return result;
     }
 
-    std::queue<Position> frontier;
-    std::unordered_map<Position, Position> parent;
-    std::unordered_map<Position, int> distanceFromStart;
-
-    frontier.push(start);
-    distanceFromStart.insert({start, 0});
-
-    const Position deltas[] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-
-    while (!frontier.empty()) {
-        const Position current = frontier.front();
-        frontier.pop();
-
-        if (current == goal) {
-            result.fullPath = reconstructPath(parent, start, goal);
-            return result;
-        }
-
-        for (const Position& delta : deltas) {
-            const Position next = {current.row + delta.row, current.col + delta.col};
-            if (!isInBounds(next, mapSize) ||
-                availablePositions.find(next) == availablePositions.end() ||
-                distanceFromStart.find(next) != distanceFromStart.end()) {
-                continue;
-            }
-
-            parent.insert({next, current});
-            distanceFromStart.insert(
-                {next, distanceFromStart.at(current) + 1});
-            frontier.push(next);
-        }
+    BfsResult fromStart = runBfs(start, mapSize, availablePositions, true, goal);
+    const auto goalDistanceIt = fromStart.distance.find(goal);
+    if (goalDistanceIt != fromStart.distance.end()) {
+        result.fullPath = reconstructPath(fromStart.parent, start, goal);
+        return result;
     }
 
-    const int initialDistance = computeManhattanDistance(start, goal);
+    std::unordered_set<Position> reverseTraversablePositions = availablePositions;
+    reverseTraversablePositions.insert(goal);
+    BfsResult toGoal = runBfs(goal, mapSize, reverseTraversablePositions, false);
+
+    const std::unordered_map<Position, int>& distanceFromStart = fromStart.distance;
+    const std::unordered_map<Position, Position>& parent = fromStart.parent;
+    const std::unordered_map<Position, int>& distanceToGoal = toGoal.distance;
+
+    auto startDistanceIt = distanceToGoal.find(start);
+    if (startDistanceIt == distanceToGoal.end()) {
+        return result;
+    }
+
+    const int initialDistance = startDistanceIt->second;
     std::optional<Position> bestHalfwayEndpoint;
     int bestHalfwayDistance = std::numeric_limits<int>::max();
     int bestHalfwayPathLength = std::numeric_limits<int>::max();
 
     for (const auto& [pos, pathLength] : distanceFromStart) {
-        const int remainingDistance = computeManhattanDistance(pos, goal);
+        auto remainingDistanceIt = distanceToGoal.find(pos);
+        if (remainingDistanceIt == distanceToGoal.end()) {
+            continue;
+        }
+        const int remainingDistance = remainingDistanceIt->second;
 
-        if (remainingDistance * 2 > initialDistance) {
+        if (remainingDistance >= initialDistance) {
             continue;
         }
 
@@ -178,6 +252,19 @@ PathSearchResult buildPathTowardGoal(
 
     return result;
 }
+
+double computeLeaseRemainingTime(double originalTimeLeft,
+                                 double senderSendTime,
+                                 double localReceiveTime) {
+    const double rMin = 1 - WORST_CASE_CLOCK_DRIFT_DELTA / 2;
+    const double rMax = 1 + WORST_CASE_CLOCK_DRIFT_DELTA / 2;
+    const double sendUpperBoundTrueTime = senderSendTime / rMin; 
+    const double receiveLowerBoundTrueTime = localReceiveTime / rMax;
+    const double transitLowerBoundTime = std::max(0.0, receiveLowerBoundTrueTime - sendUpperBoundTrueTime);
+    const double senderUpperBoundTimeRemaining = originalTimeLeft / rMin - transitLowerBoundTime; 
+    return senderUpperBoundTimeRemaining * rMax; 
+}
+
 
 }  // namespace
 
@@ -222,13 +309,15 @@ void processMessages(Robot* robot) {
                             Position pos = {msgPositions.row(), msgPositions.col()};
                             positions.push_back(pos); 
                         }
+                        double timeLeft = 
+                            computeLeaseRemainingTime(lease.lease_time(), msg.timestamp(), robot->getLocalClock()); 
                         const Lease leaseToAdd = {
                             lease.lease_id(),
                             positions,
-                            -1,
-                            0, // TODO: actually transfer the duration information if necessary
-                            lease.lease_time(),
-                            -1 // TODO: actually transfer the payloadId information if necessary
+                            lease.payload_pos_idx(),
+                            lease.duration(),
+                            timeLeft,
+                            lease.payload_id()
                         };
                         KnownLease knownLease = {leaseToAdd, false}; 
                         robot->addToKnownLeases(lease.holder_robot_id(), knownLease);
@@ -239,10 +328,41 @@ void processMessages(Robot* robot) {
                     logLine("robot " + std::to_string(robot->getId()) +
                             " received lease ack from=" +
                             std::to_string(msg.sender_id()) +
-                            " lease_id=" + std::to_string(msg.lease_ack().lease_id()));
+                            " lease_id=" + std::to_string(msg.lease_ack().lease_id()) +
+                            " ack_count=" +
+                            std::to_string(robot->getLeaseAttempt()->acks.size()) +
+                            " nack_count=" +
+                            std::to_string(robot->getLeaseAttempt()->nacks.size()) +
+                            " ackers=" +
+                            formatRobotIds(robot->getLeaseAttempt()->acks));
+                    // if (robot->getNumPayloadPickupLocationsLeft() == 1) {
+                    //     std::cout << "robot " << std::to_string(robot->getId()) << " receiving lease ack from " 
+                    //     << "robot " << std::to_string(msg.sender_id()) << std::endl; 
+                    // }
                 } else {
                     robot->getLeaseAttempt()->nacks.insert(msg.sender_id()); 
-                    if (robot->getLeaseAttempt()->nacks.size() >= std::ceil(robot->getNumRobots() / 2)) {
+                    logLine("robot " + std::to_string(robot->getId()) +
+                            " received lease nack from=" +
+                            std::to_string(msg.sender_id()) +
+                            " lease_id=" + std::to_string(msg.lease_ack().lease_id()) +
+                            " ack_count=" +
+                            std::to_string(robot->getLeaseAttempt()->acks.size()) +
+                            " nack_count=" +
+                            std::to_string(robot->getLeaseAttempt()->nacks.size()) +
+                            " nackers=" +
+                            formatRobotIds(robot->getLeaseAttempt()->nacks));
+                    if (robot->getLeaseAttempt()->nacks.size() >= std::ceil(robot->getNumRobots() / 2.0)) {
+                        logLine("robot " + std::to_string(robot->getId()) +
+                                " revoke lease attempt"
+                                " reason=quorum_impossible"
+                                " lease_id=" +
+                                std::to_string(robot->getLeaseAttempt()->lease.id) +
+                                " payload_id=" +
+                                std::to_string(robot->getLeaseAttempt()->payloadId) +
+                                " ack_count=" +
+                                std::to_string(robot->getLeaseAttempt()->acks.size()) +
+                                " nack_count=" +
+                                std::to_string(robot->getLeaseAttempt()->nacks.size()));
                         robot->prepareLeaseTermMsg(robot->getLeaseAttempt()->lease.id); 
                         robot->clearLeaseAttempt(); 
                         robot->assignIdleTask(); 
@@ -287,12 +407,11 @@ void processMessages(Robot* robot) {
                 }
                 std::unordered_map<int, Lease> conflictingLeases;
                 for (const auto& [robotId, knownLease] : robot->getKnownLeases()) {
-                    if (knownLease.terminated) {
+                    if (knownLease.terminated || robotId == msg.sender_id()) {
                         continue; 
                     }
                     for (const Position& pos : knownLease.lease.positions) {
-                        if (incomingLeasePositionsSet.find(pos) != incomingLeasePositionsSet.end()
-                            && robotId != msg.sender_id()) {            
+                        if (incomingLeasePositionsSet.find(pos) != incomingLeasePositionsSet.end()) {            
                             conflictingLeases.insert({robotId, knownLease.lease}); 
                             positiveAck = false; 
                         }
@@ -307,23 +426,40 @@ void processMessages(Robot* robot) {
                 if (robot->hasLeaseAttempt() && robot->isLeaseStagingTask()) {
                     for (const Position& pos : robot->getLeaseAttempt()->lease.positions) {
                         if (incomingLeasePositionsSet.find(pos) != incomingLeasePositionsSet.end()) {
+                            logLine("robot " + std::to_string(robot->getId()) +
+                                    " revoke staged lease"
+                                    " reason=incoming_conflict"
+                                    " incoming_from=" +
+                                    std::to_string(msg.sender_id()) +
+                                    " incoming_lease_id=" +
+                                    std::to_string(msg.lease_req().lease_id()) +
+                                    " own_lease_id=" +
+                                    std::to_string(robot->getLeaseAttempt()->lease.id));
                             robot->clearLeaseAttempt(); 
                             robot->assignIdleTask(); 
+                            break; 
                         }
                     }
                 }
                     
                 if (positiveAck) {
+                    double timeLeft = 
+                        computeLeaseRemainingTime(msg.lease_req().lease_time(),
+                                                    msg.timestamp(), robot->getLocalClock()); 
                     Lease leaseToAdd = {
                         msg.lease_req().lease_id(),
                         incomingLeasePositionsVec, 
-                        -1, 
-                        0, //TODO: update this duration later if needed?
-                        msg.lease_req().lease_time(),
-                        -1 //TODO: update this later if needed
+                        msg.lease_req().payload_pos_idx(), 
+                        msg.lease_req().duration(),
+                        timeLeft,
+                        msg.lease_req().payload_id()
                     };
                     KnownLease knownLease = {leaseToAdd, false};
                     robot->addToKnownLeases(msg.sender_id(), knownLease);
+                    // if (robot->getNumPayloadPickupLocationsLeft() == 1) {
+                    //     std::cout << "robot " << std::to_string(robot->getId()) << " acking lease req from " 
+                    //     << "robot " << std::to_string(msg.sender_id()) << std::endl; 
+                    // }
                 }
                 robotnet::RobotMessage ackMsg;
                 ackMsg.set_sender_id(robot->getId());
@@ -349,7 +485,9 @@ void processMessages(Robot* robot) {
                 logLine("robot " + std::to_string(robot->getId()) +
                         " replied to lease request from=" + std::to_string(msg.sender_id()) +
                         " lease_id=" + std::to_string(msg.lease_req().lease_id()) +
-                        " affirmative=" + std::to_string(positiveAck));
+                        " affirmative=" + std::to_string(positiveAck) +
+                        " conflicting_leases=" +
+                        formatConflictingLeases(conflictingLeases));
                 break;
             }
             case robotnet::RobotMessage::kLeaseTerm: {
@@ -399,6 +537,17 @@ bool Robot::missionAccomplished() {
     }
     return true; 
     // std::cout << std::to_string(id) + ": Mission Accomplished!" << std::endl; 
+}
+
+int Robot::getNumPayloadPickupLocationsLeft() const {
+    std::unordered_set<Position> payloadPickupLocations;
+    for (const auto& [id, payloadState] : payloads) {
+        if (payloadState.payload.currPos != payloadState.payload.goalPos ||
+            payloadState.payload.currLayer != payloadState.payload.goalLayer) {
+            payloadPickupLocations.insert(payloadState.payload.currPos);
+        }
+    }
+    return payloadPickupLocations.size();
 }
 
 
@@ -455,8 +604,11 @@ LeaseBackoff* Robot::getLeaseBackoff() {
 
 void Robot::createLease() {
     logLine("robot " + std::to_string(id) + " acquired lease"
-            + " lease_id=" + std::to_string(leaseAttempt.value().lease.id)
-            + "with the following positions: ");
+            + " lease_id=" + std::to_string(leaseAttempt.value().lease.id) +
+            " payload_id=" + std::to_string(leaseAttempt.value().payloadId) +
+            " ack_count=" + std::to_string(leaseAttempt.value().acks.size()) +
+            " nack_count=" + std::to_string(leaseAttempt.value().nacks.size()) +
+            " with the following positions: ");
     for (const auto& pos : leaseAttempt.value().lease.positions) {
         logLine("(" + std::to_string(pos.row) + ", " + std::to_string(pos.col) + ")");
     }
@@ -469,20 +621,31 @@ void Robot::assignLeaseStagingTask() {
     // lease attempt should never be a nullptr because we only call this after
     // the BeginLeaseAcquisition node
     if (leaseAttempt != nullptr) {
-        logLine("robot " + std::to_string(id) + " stage lease"
-                + " lease_id=" + std::to_string(leaseAttempt->lease.id));
+        const int baseStagingTime =
+            calculateLeaseStagingTime((*leaseAttempt).lease.positions);
         int backoffTime = 0;
+        int retries = 0;
         LeaseBackoff* lb = getLeaseBackoff();
         if (lb != nullptr) {
-            const int retries = lb->numBackoffs;
+            retries = lb->numBackoffs;
             const int exp = std::min(retries, 5);   // cap growth
             const int base = BACKOFF_TICKS * ((1 << exp) - 1);
             const int offset = id * BACKOFF_TICKS;
             const int maxBackoff = 100;
             backoffTime = std::min(maxBackoff, base + offset);
+            backoffTime = offset + base; 
         }
+        logLine("robot " + std::to_string(id) + " stage lease"
+                + " lease_id=" + std::to_string(leaseAttempt->lease.id) +
+                " payload_id=" + std::to_string(leaseAttempt->payloadId) +
+                " drop=(" + std::to_string(leaseAttempt->lease.positions.back().row) +
+                "," + std::to_string(leaseAttempt->lease.positions.back().col) + ")" +
+                " base_wait=" + std::to_string(baseStagingTime) +
+                " backoff_retries=" + std::to_string(retries) +
+                " backoff_wait=" + std::to_string(backoffTime) +
+                " total_wait=" + std::to_string(baseStagingTime + backoffTime));
         currTask = LeaseStaging{
-            0, calculateLeaseStagingTime((*leaseAttempt).lease.positions) + backoffTime
+            0, baseStagingTime + backoffTime
         };
     }
 }
@@ -491,7 +654,10 @@ void Robot::assignLeasePendingTask() {
     LeaseAttempt* leaseAttempt = getLeaseAttempt();
     if (leaseAttempt != nullptr) {
         logLine("robot " + std::to_string(id) + " pending lease"
-                + " lease_id=" + std::to_string(leaseAttempt->lease.id));
+                + " lease_id=" + std::to_string(leaseAttempt->lease.id) +
+                " payload_id=" + std::to_string(leaseAttempt->payloadId) +
+                " revoke_in=" + std::to_string(LEASE_PENDING_WAIT_TIME) +
+                " resend_in=0");
         messageId++; 
         robotnet::RobotMessage msg; 
         msg.set_sender_id(id);
@@ -587,6 +753,7 @@ void Robot::removeKnownLease(int senderId) {
     auto it = knownLeases.find(senderId); 
     if (it != knownLeases.end()) {
        it->second.terminated = true;  
+       it->second.lease.timeLeft = 0;
     }
 }
 
@@ -691,9 +858,12 @@ void Robot::resendMessages() {
     while (it != msgId2ResendMsg.end()) {
         if (it->second.resendCount <= 0) {
             it = msgId2ResendMsg.erase(it);
-        } else {
+        } else if (it->second.tickOfLastResend + RESEND_EVERY == getGlobalTickCount()) {
             addToOutbox(it->second.msg); 
             it->second.resendCount--; 
+            it->second.tickOfLastResend = getGlobalTickCount(); 
+            it++; 
+        } else {
             it++; 
         }
     }
@@ -715,7 +885,8 @@ void Robot::prepareLeaseTermMsg(int leaseId) {
     msg.set_timestamp(localClock);
     robotnet::LeaseTermination* lease_term = msg.mutable_lease_term();
     lease_term->set_lease_id(leaseId); 
-    ResendMessage resendMsg = {msg, RESEND_COUNT};
+    addToOutbox(msg);
+    ResendMessage resendMsg = {msg, RESEND_COUNT, getGlobalTickCount()};
     addResendMsg(msg.message_id(), resendMsg);
 }
 
@@ -973,7 +1144,7 @@ BT::NodeStatus IsEnoughLeaseTimeRemaining::tick() {
     // Estimate of how many ticks it will take to to go to the payload,
     // load it, drop it off, and come back (with margin built in)
     int totalTripTicks = 
-        (lease->positions.size() - 1) * ACTION_TICKS // Move & Carry
+        (lease->positions.size()) * ACTION_TICKS * 2 // Move & Carry
         + ACTION_TICKS // LOAD
         + ROBOT_FAILURE_MARGIN_TICKS; // Margin
         
@@ -996,16 +1167,12 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
     if (robot == nullptr) {
         return BT::NodeStatus::FAILURE;
     }
-    // Position prereq = {11, 10};
-    // for (const auto& [payloadId, payloadState] : robot->getPayloads()) {
-    //     if (payloadState.payload.currLayer == 0 && payloadState.payload.currPos == prereq) {
-    //         // std::cout << "Prereq in place!" << std::endl; 
-    //     }
-    //     if (payloadState.payload.currLayer == payloadState.payload.goalLayer &&
-    //         payloadState.payload.currPos == payloadState.payload.goalPos) {
-    //             continue; 
-    //     }
+
+    // if (robot->getNumRobots() > 4 && robot->getNumPayloadPickupLocationsLeft() <= 3 && 
+    //     robot->getId() % 2 != 0) {
+    //     return BT::NodeStatus::FAILURE; 
     // }
+
     // Find closest payload to me that I can get without crossing any squares occupied by somebody else's lease, 
     // and that needs to stack on top of another already existing payload. Ex: a payload that needs to go to layer 2
     // does not qualify unless the payload it needs to go on top of is already in its correct location
@@ -1066,31 +1233,8 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
             availablePositions.end()) {
             continue; 
         }
-        // c.) Its preceding layer is already in place at the goal location
-        // if (payloadState.payload.goalLayer >= 1) {
-        //     bool precedingLayerInPlace = false;
-        //     const int requiredLayer = payloadState.payload.goalLayer - 1;
-        //     for (const auto& [otherId, otherPayloadState] : robot->getPayloads()) {
-        //         if (otherId == id) {
-        //             continue;
-        //         }
 
-        //         const Payload& otherPayload = otherPayloadState.payload;
-        //         if (otherPayload.currPos == payloadState.payload.goalPos &&
-        //             otherPayload.goalPos == payloadState.payload.goalPos &&
-        //             otherPayload.currLayer == requiredLayer &&
-        //             otherPayload.goalLayer == requiredLayer) {
-        //             precedingLayerInPlace = true;
-        //             break;
-        //         }
-        //     }
-
-        //     if (!precedingLayerInPlace) {
-        //         continue;
-        //     }
-        // }
-
-        // d.) Payload is on the top at its current location
+        // c.) Payload is on the top at its current location
         bool top = true; 
         for (const auto& [otherId, otherPayloadState] : robot->getPayloads()) {
             if (otherId == id) {
@@ -1103,6 +1247,25 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
             }
         }
         if (!top) {
+            continue; 
+        }
+
+        // d.) We are not aware of any other leases going after that payload 
+        //      at the same pickup location in the last n ticks
+        int n = 50;
+        bool competition = false;
+        for (const auto [leaseId, knownLease] : robot->getKnownLeases()) {
+            if (knownLease.lease.positions[knownLease.lease.payloadPickupPosIdx] ==
+                payloadState.payload.currPos && 
+                knownLease.lease.payloadId == payloadState.payload.id &&
+                knownLease.lease.timeLeft >= -n) {
+                    competition = true;
+                    std::cout << "robot " + std::to_string(robot->getId()) << " is not pursuing payload "
+                    << std::to_string(payloadState.payload.id) << " because someone else already is" << std::endl;
+                    break; 
+            }
+        }
+        if (competition) {
             continue; 
         }
 
@@ -1331,8 +1494,10 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
         if (deliveryPathResult.halfwayPath.value().size() == 0) {
             continue; 
         }
-        deliveryPathResult.halfwayRemainingDistance =
-            computeManhattanDistance(deliveryPathResult.halfwayPath.value().back(), payload.goalPos);
+        if (deliveryPathResult.halfwayRemainingDistance ==
+            std::numeric_limits<int>::max()) {
+            continue;
+        }
 
         const int totalDistance = static_cast<int>(
             pathToPayloadResult.fullPath->size() +
@@ -1430,7 +1595,13 @@ BT::NodeStatus BeginLeaseAcquisition::tick() {
                 " lease_id=" + std::to_string(robot->getLeaseId()) +
                 " drop=(" + std::to_string(path.back().row) +
                 "," + std::to_string(path.back().col) + ")" +
-                " cells=" + std::to_string(path.size()));
+                " cells=" + std::to_string(path.size()) +
+                " backoff_retries=" +
+                std::to_string(robot->getLeaseBackoff()->numBackoffs));
+        // if (robot->getNumPayloadPickupLocationsLeft() == 1) {
+        //     std::cout << "robot " << std::to_string(robot->getId()) << " is going for payload " 
+        //     << std::to_string(selectedCandidate->payloadId) << std::endl; 
+        // }
         return BT::NodeStatus::SUCCESS;
     } else {
         payloadCandidates.clear();
@@ -1500,6 +1671,18 @@ BT::NodeStatus IsLeasePendingPeriodLive::tick() {
     LeasePending& leasePendingTask = std::get<LeasePending>(robot->getTask());
     leasePendingTask.ticksBeforeRevoke--; 
     if (leasePendingTask.ticksBeforeRevoke <= 0) {
+        LeaseAttempt* leaseAttempt = robot->getLeaseAttempt();
+        if (leaseAttempt != nullptr) {
+            logLine("robot " + std::to_string(robot->getId()) +
+                    " revoke lease attempt"
+                    " reason=pending_timeout"
+                    " lease_id=" + std::to_string(leaseAttempt->lease.id) +
+                    " payload_id=" + std::to_string(leaseAttempt->payloadId) +
+                    " ack_count=" + std::to_string(leaseAttempt->acks.size()) +
+                    " nack_count=" + std::to_string(leaseAttempt->nacks.size()) +
+                    " ackers=" + formatRobotIds(leaseAttempt->acks) +
+                    " nackers=" + formatRobotIds(leaseAttempt->nacks));
+        }
         return BT::NodeStatus::FAILURE;
     } else {
         return BT::NodeStatus::SUCCESS;
@@ -1738,6 +1921,34 @@ BT::NodeStatus TerminateCurrLease::tick() {
     return BT::NodeStatus::SUCCESS;
 }
 
+// Class TerminateLeaseAttempt
+BT::NodeStatus TerminateLeaseAttempt::tick() {
+    auto robotRes = getInput<Robot*>("robot");
+    if (!robotRes) {
+        return BT::NodeStatus::FAILURE;
+    }
+
+    Robot* robot = robotRes.value();
+    if (robot == nullptr) {
+        return BT::NodeStatus::FAILURE;
+    }
+
+    LeaseAttempt* leaseAttempt = robot->getLeaseAttempt();
+    if (leaseAttempt == nullptr) {
+        return BT::NodeStatus::FAILURE;
+    }
+
+    logLine("robot " + std::to_string(robot->getId()) +
+            " terminate lease attempt"
+            " lease_id=" + std::to_string(leaseAttempt->lease.id) +
+            " payload_id=" + std::to_string(leaseAttempt->payloadId));
+    robot->prepareLeaseTermMsg(leaseAttempt->lease.id);
+    robot->clearLeaseAttempt();
+    robot->removeKnownLease(robot->getId());
+    robot->assignIdleTask();
+    return BT::NodeStatus::SUCCESS;
+}
+
 // Class AssignLeaseStagingTask
 BT::NodeStatus AssignLeaseStagingTask::tick() {
     auto robotRes = getInput<Robot*>("robot");
@@ -1824,11 +2035,17 @@ BT::NodeStatus SendLeaseRequests::tick() {
     }
     LeasePending& leasePendingTask = std::get<LeasePending>(robot->getTask());
     if (leasePendingTask.ticksBeforeResend == 0) {
+        LeaseAttempt* leaseAttempt = robot->getLeaseAttempt();
         logLine("robot " + std::to_string(robot->getId()) +
         " send lease request msg_id=" +
         std::to_string(leasePendingTask.fullLeaseReqMsg.message_id()) +
         " lease_id=" +
-            std::to_string(leasePendingTask.fullLeaseReqMsg.lease_req().lease_id()));
+            std::to_string(leasePendingTask.fullLeaseReqMsg.lease_req().lease_id()) +
+        " revoke_in=" + std::to_string(static_cast<int>(leasePendingTask.ticksBeforeRevoke)) +
+        (leaseAttempt != nullptr
+             ? " ack_count=" + std::to_string(leaseAttempt->acks.size()) +
+                   " nack_count=" + std::to_string(leaseAttempt->nacks.size())
+             : ""));
         robot->addToOutbox(leasePendingTask.fullLeaseReqMsg);
         leasePendingTask.ticksBeforeResend = MSG_TICKS; 
     } else {

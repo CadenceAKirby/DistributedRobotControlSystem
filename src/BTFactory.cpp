@@ -31,6 +31,7 @@ BT::Tree createRobotBT(Robot& robot, Position basePos) {
     factory.registerNodeType<AssignMoveTask>("AssignMoveTask");
     factory.registerNodeType<AssignIdleTask>("AssignIdleTask");
     factory.registerNodeType<TerminateCurrLease>("TerminateCurrLease");
+    factory.registerNodeType<TerminateLeaseAttempt>("TerminateLeaseAttempt");
     factory.registerNodeType<AssignLeaseStagingTask>("AssignLeaseStagingTask");
     factory.registerNodeType<AssignLeasePendingTask>("AssignLeasePendingTask");
     factory.registerNodeType<StageLease>("StageLease");

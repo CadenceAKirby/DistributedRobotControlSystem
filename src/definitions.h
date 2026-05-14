@@ -5,13 +5,19 @@
 #include <unordered_set>
 #include "messages.pb.h"
 
+static const int FUEL_MAX = 100;
+// how many game ticks to perform one action (MOVE, CARRY, LOAD)
+static const int ACTION_TICKS = 6;
+static const int MSG_TICKS = ACTION_TICKS / 2; 
+static const int LEASE_PENDING_WAIT_TIME = 25; 
 static const double ROBOT_FAILURE_MARGIN_TICKS = 10.0;
-static const double NETWORK_MARGIN_TICKS = 5.0;
+static const double NETWORK_MARGIN_TICKS = 100.0;
 // Worst case clock drift is delta .01 time units per tree tick
 static const double WORST_CASE_CLOCK_DRIFT_DELTA = 0.01; 
-static const int PAYLOAD_POSITION_SEND_TICKS = 5; 
-static const int RESEND_COUNT = 3;
-static const int BACKOFF_TICKS = 8; 
+static const int PAYLOAD_POSITION_SEND_TICKS = ACTION_TICKS * 5; 
+static const int RESEND_COUNT = 5;
+static const int RESEND_EVERY = 5; 
+static const int BACKOFF_TICKS = 4; 
 
 struct Position {
     int row;
@@ -42,14 +48,14 @@ double calculateLeaseTime(const std::vector<Position>& positions);
 
 inline int calculateLeaseStagingTime(const std::vector<Position>& positions) {
     // Crude first attempt, can develop more complex algorithm if needed
-    return static_cast<int>(std::round(calculateLeaseTime(positions) / 10)); 
+    return static_cast<int>(std::round(calculateLeaseTime(positions) / 30));  
 }
 
 struct Lease {
     // message id of the lease that was sent
     const int id; 
     const std::vector<Position> positions; 
-    const int payloadPickupPosIdx; // Is -1 if we don't care about it
+    const int payloadPickupPosIdx;
     const double duration;
     double timeLeft;  
     int payloadId;
@@ -141,6 +147,7 @@ struct SensorData {
 struct ResendMessage {
     robotnet::RobotMessage msg;
     int resendCount; 
+    int tickOfLastResend; 
 };
 
 float computePythDist(Position p1, Position p2);

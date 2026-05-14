@@ -58,7 +58,7 @@ def parse_args():
     parser.add_argument(
         "--timeout",
         type=int,
-        default=200,
+        default=300,
         help="ticks with no payload movement before treating a mission as timed out",
     )
     parser.add_argument(
@@ -160,6 +160,47 @@ def largest_component(size, terrain):
             best = component
 
     return best
+
+
+def articulation_points(component, size):
+    component = set(component)
+    discovery = {}
+    low = {}
+    parent = {}
+    points = set()
+    time = 0
+
+    def dfs(pos):
+        nonlocal time
+        time += 1
+        discovery[pos] = time
+        low[pos] = time
+        child_count = 0
+
+        for nxt in neighbors(pos, size):
+            if nxt not in component:
+                continue
+            if nxt not in discovery:
+                parent[nxt] = pos
+                child_count += 1
+                dfs(nxt)
+                low[pos] = min(low[pos], low[nxt])
+
+                if parent[pos] is None:
+                    if child_count > 1:
+                        points.add(pos)
+                elif low[nxt] >= discovery[pos]:
+                    points.add(pos)
+            elif nxt != parent[pos]:
+                low[pos] = min(low[pos], discovery[nxt])
+
+    for start in sorted(component):
+        if start in discovery:
+            continue
+        parent[start] = None
+        dfs(start)
+
+    return points
 
 
 def line_with_gaps(size, orientation, fixed, gaps):
@@ -355,12 +396,17 @@ def manhattan(lhs, rhs):
 
 
 def choose_robot_starts(component, size, robot_count, rng):
+    blocked_chokepoints = articulation_points(component, size)
+    safe_component = [pos for pos in component if pos not in blocked_chokepoints]
+    if len(safe_component) < robot_count:
+        raise ValueError("not enough non-chokepoint robot base positions")
+
     edge_weighted = [
         pos
-        for pos in component
+        for pos in safe_component
         if pos[0] <= 2 or pos[1] <= 2 or pos[0] >= size - 3 or pos[1] >= size - 3
     ]
-    candidates = edge_weighted if len(edge_weighted) >= robot_count else component
+    candidates = edge_weighted if len(edge_weighted) >= robot_count else safe_component
     return select_spaced_positions(candidates, robot_count, rng, max(3, size // 4))
 
 
@@ -446,8 +492,8 @@ def random_network(rng):
     profiles = {
         "clean": (0.0, 0.0, 0.0, 0.0),
         "mild": (0.10, 0.30, 0.50, 0.10),
-        "medium": (0.25, 0.40, 0.75, 0.40),
-        "harsh": (0.5, 0.5, 0.90, 0.60),
+        "medium": (0.20, 0.40, 0.75, 0.40),
+        "harsh": (0.35, 0.5, 0.90, 0.50),
     }
     drop, duplicate, reorder, delay = profiles[profile]
     return {

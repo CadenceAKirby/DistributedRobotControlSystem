@@ -11,33 +11,31 @@
             <AssignLeasePendingTask robot="{robot}"/>
           </Sequence>
           <Sequence>
-            <IsLeasePendingTask robot="{robot}"/> <!-- TODO: abandon lease if we dont get a majority of acks in a certain time -->
+            <IsLeasePendingTask robot="{robot}"/>
             <Fallback>
               <Sequence>
-                 <IsLeasePendingPeriodLive robot="{robot}"/>
-                  <Fallback>
-                    <Sequence>
-                      <HaveAcquiredLease name="HaveAcquiredLease" 
-                          robot="{robot}"
-                          goalRow="{leaseGoalRow}"
-                          goalCol="{leaseGoalCol}"/>
-                      <Fallback>
-                        <Sequence>
-                          <IsEnoughLeaseTimeRemaining name="IsEnoughLeaseTimeRemaining" robot="{robot}"/>
-                          <SetBlackboard_ output_key="{returning_to_base}" value="0"/>
-                          <AssignMoveTask name="AssignMoveTask" 
-                              robot="{robot}"
-                              goalRow="{leaseGoalRow}"
-                              goalCol="{leaseGoalCol}"
-                              returning_to_base="{returning_to_base}"/>
-                        </Sequence>
-                        <TerminateCurrLease name="TerminateCurrLease" robot="{robot}"/>
-                      </Fallback>
-                    </Sequence>
-                    <SendLeaseRequests robot="{robot}"/>
-                  </Fallback>
+                <HaveAcquiredLease name="HaveAcquiredLease" 
+                    robot="{robot}"
+                    goalRow="{leaseGoalRow}"
+                    goalCol="{leaseGoalCol}"/>
+                <Fallback>
+                  <Sequence>
+                    <IsEnoughLeaseTimeRemaining name="IsEnoughLeaseTimeRemaining" robot="{robot}"/>
+                    <SetBlackboard_ output_key="{returning_to_base}" value="0"/>
+                    <AssignMoveTask name="AssignMoveTask" 
+                        robot="{robot}"
+                        goalRow="{leaseGoalRow}"
+                        goalCol="{leaseGoalCol}"
+                        returning_to_base="{returning_to_base}"/>
+                  </Sequence>
+                  <TerminateCurrLease name="TerminateCurrLease" robot="{robot}"/>
+                </Fallback>
               </Sequence>
-              <TerminateCurrLease robot="{robot}"/>
+              <Sequence>
+                <IsLeasePendingPeriodLive robot="{robot}"/>
+                <SendLeaseRequests robot="{robot}"/>
+              </Sequence>
+              <TerminateLeaseAttempt robot="{robot}"/>
             </Fallback>
           </Sequence>
           <Sequence>

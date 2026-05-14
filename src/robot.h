@@ -146,6 +146,8 @@ public:
     int getMostRecentLeaseId(int robotId);
     void addMostRecentLeaseId(int robotId, int leaseId) {mostRecentLeaseIds[robotId] = leaseId;}
     void preparePayloadPosMessages();
+    // Returns number of payload pickup locations that still need to be moved
+    int getNumPayloadPickupLocationsLeft() const;
 
     // Returns true if this robot thinks that all payloads have been moved to
     // their correct position and this robot is at its base position. 
@@ -482,6 +484,18 @@ public:
 class TerminateCurrLease : public BT::SyncActionNode {
 public:
     TerminateCurrLease(const std::string& name, const BT::NodeConfig& config)
+        : BT::SyncActionNode(name, config) {}
+
+    static BT::PortsList providedPorts() {
+        return {BT::InputPort<Robot*>("robot")};
+    }
+
+    BT::NodeStatus tick() override;
+};
+
+class TerminateLeaseAttempt : public BT::SyncActionNode {
+public:
+    TerminateLeaseAttempt(const std::string& name, const BT::NodeConfig& config)
         : BT::SyncActionNode(name, config) {}
 
     static BT::PortsList providedPorts() {

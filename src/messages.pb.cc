@@ -57,7 +57,10 @@ PROTOBUF_CONSTEXPR LeaseRequest::LeaseRequest(
     ::_pbi::ConstantInitialized): _impl_{
     /*decltype(_impl_.positions_)*/{}
   , /*decltype(_impl_.lease_id_)*/0
+  , /*decltype(_impl_.payload_pos_idx_)*/0
   , /*decltype(_impl_.lease_time_)*/0
+  , /*decltype(_impl_.payload_id_)*/0
+  , /*decltype(_impl_.duration_)*/0
   , /*decltype(_impl_._cached_size_)*/{}} {}
 struct LeaseRequestDefaultTypeInternal {
   PROTOBUF_CONSTEXPR LeaseRequestDefaultTypeInternal()
@@ -74,6 +77,9 @@ PROTOBUF_CONSTEXPR LeaseInfo::LeaseInfo(
   , /*decltype(_impl_.holder_robot_id_)*/0
   , /*decltype(_impl_.lease_id_)*/0
   , /*decltype(_impl_.lease_time_)*/0
+  , /*decltype(_impl_.payload_pos_idx_)*/0
+  , /*decltype(_impl_.payload_id_)*/0
+  , /*decltype(_impl_.duration_)*/0
   , /*decltype(_impl_._cached_size_)*/{}} {}
 struct LeaseInfoDefaultTypeInternal {
   PROTOBUF_CONSTEXPR LeaseInfoDefaultTypeInternal()
@@ -181,6 +187,9 @@ const uint32_t TableStruct_messages_2eproto::offsets[] PROTOBUF_SECTION_VARIABLE
   PROTOBUF_FIELD_OFFSET(::robotnet::LeaseRequest, _impl_.lease_id_),
   PROTOBUF_FIELD_OFFSET(::robotnet::LeaseRequest, _impl_.positions_),
   PROTOBUF_FIELD_OFFSET(::robotnet::LeaseRequest, _impl_.lease_time_),
+  PROTOBUF_FIELD_OFFSET(::robotnet::LeaseRequest, _impl_.payload_pos_idx_),
+  PROTOBUF_FIELD_OFFSET(::robotnet::LeaseRequest, _impl_.payload_id_),
+  PROTOBUF_FIELD_OFFSET(::robotnet::LeaseRequest, _impl_.duration_),
   ~0u,  // no _has_bits_
   PROTOBUF_FIELD_OFFSET(::robotnet::LeaseInfo, _internal_metadata_),
   ~0u,  // no _extensions_
@@ -190,6 +199,9 @@ const uint32_t TableStruct_messages_2eproto::offsets[] PROTOBUF_SECTION_VARIABLE
   PROTOBUF_FIELD_OFFSET(::robotnet::LeaseInfo, _impl_.holder_robot_id_),
   PROTOBUF_FIELD_OFFSET(::robotnet::LeaseInfo, _impl_.lease_id_),
   PROTOBUF_FIELD_OFFSET(::robotnet::LeaseInfo, _impl_.lease_time_),
+  PROTOBUF_FIELD_OFFSET(::robotnet::LeaseInfo, _impl_.payload_pos_idx_),
+  PROTOBUF_FIELD_OFFSET(::robotnet::LeaseInfo, _impl_.payload_id_),
+  PROTOBUF_FIELD_OFFSET(::robotnet::LeaseInfo, _impl_.duration_),
   PROTOBUF_FIELD_OFFSET(::robotnet::LeaseInfo, _impl_.positions_),
   ~0u,  // no _has_bits_
   PROTOBUF_FIELD_OFFSET(::robotnet::LeaseAck, _internal_metadata_),
@@ -230,11 +242,11 @@ static const ::_pbi::MigrationSchema schemas[] PROTOBUF_SECTION_VARIABLE(protode
   { 0, -1, -1, sizeof(::robotnet::RobotMessage)},
   { 16, -1, -1, sizeof(::robotnet::Position)},
   { 24, -1, -1, sizeof(::robotnet::LeaseRequest)},
-  { 33, -1, -1, sizeof(::robotnet::LeaseInfo)},
-  { 43, -1, -1, sizeof(::robotnet::LeaseAck)},
-  { 52, -1, -1, sizeof(::robotnet::LeaseTermination)},
-  { 59, -1, -1, sizeof(::robotnet::PayloadLocation)},
-  { 70, -1, -1, sizeof(::robotnet::PayloadLocations)},
+  { 36, -1, -1, sizeof(::robotnet::LeaseInfo)},
+  { 49, -1, -1, sizeof(::robotnet::LeaseAck)},
+  { 58, -1, -1, sizeof(::robotnet::LeaseTermination)},
+  { 65, -1, -1, sizeof(::robotnet::PayloadLocation)},
+  { 76, -1, -1, sizeof(::robotnet::PayloadLocations)},
 };
 
 static const ::_pb::Message* const file_default_instances[] = {
@@ -259,25 +271,28 @@ const char descriptor_table_protodef_messages_2eproto[] PROTOBUF_SECTION_VARIABL
   "\022\'\n\tlease_ack\030\010 \001(\0132\022.robotnet.LeaseAckH"
   "\000\0220\n\nlease_term\030\t \001(\0132\032.robotnet.LeaseTe"
   "rminationH\000B\006\n\004body\"$\n\010Position\022\013\n\003row\030\001"
-  " \001(\005\022\013\n\003col\030\002 \001(\005\"[\n\014LeaseRequest\022\020\n\010lea"
-  "se_id\030\001 \001(\005\022%\n\tpositions\030\002 \003(\0132\022.robotne"
-  "t.Position\022\022\n\nlease_time\030\003 \001(\005\"q\n\tLeaseI"
-  "nfo\022\027\n\017holder_robot_id\030\001 \001(\005\022\020\n\010lease_id"
-  "\030\002 \001(\005\022\022\n\nlease_time\030\003 \001(\005\022%\n\tpositions\030"
-  "\005 \003(\0132\022.robotnet.Position\"`\n\010LeaseAck\022\020\n"
-  "\010lease_id\030\001 \001(\005\022\027\n\017affirmative_ack\030\002 \001(\010"
-  "\022)\n\014known_leases\030\003 \003(\0132\023.robotnet.LeaseI"
-  "nfo\"$\n\020LeaseTermination\022\020\n\010lease_id\030\001 \001("
-  "\005\"{\n\017PayloadLocation\022\022\n\npayload_id\030\001 \001(\005"
-  "\022\037\n\003pos\030\002 \001(\0132\022.robotnet.Position\022\r\n\005lay"
-  "er\030\003 \001(\005\022\022\n\nlamp_clock\030\004 \001(\005\022\020\n\010carrying"
-  "\030\005 \001(\010\"G\n\020PayloadLocations\0223\n\020payload_lo"
-  "cation\030\001 \003(\0132\031.robotnet.PayloadLocationb"
-  "\006proto3"
+  " \001(\005\022\013\n\003col\030\002 \001(\005\"\232\001\n\014LeaseRequest\022\020\n\010le"
+  "ase_id\030\001 \001(\005\022%\n\tpositions\030\002 \003(\0132\022.robotn"
+  "et.Position\022\022\n\nlease_time\030\003 \001(\001\022\027\n\017paylo"
+  "ad_pos_idx\030\004 \001(\005\022\022\n\npayload_id\030\005 \001(\005\022\020\n\010"
+  "duration\030\006 \001(\005\"\260\001\n\tLeaseInfo\022\027\n\017holder_r"
+  "obot_id\030\001 \001(\005\022\020\n\010lease_id\030\002 \001(\005\022\022\n\nlease"
+  "_time\030\003 \001(\001\022\027\n\017payload_pos_idx\030\004 \001(\005\022\022\n\n"
+  "payload_id\030\005 \001(\005\022\020\n\010duration\030\006 \001(\005\022%\n\tpo"
+  "sitions\030\007 \003(\0132\022.robotnet.Position\"`\n\010Lea"
+  "seAck\022\020\n\010lease_id\030\001 \001(\005\022\027\n\017affirmative_a"
+  "ck\030\002 \001(\010\022)\n\014known_leases\030\003 \003(\0132\023.robotne"
+  "t.LeaseInfo\"$\n\020LeaseTermination\022\020\n\010lease"
+  "_id\030\001 \001(\005\"{\n\017PayloadLocation\022\022\n\npayload_"
+  "id\030\001 \001(\005\022\037\n\003pos\030\002 \001(\0132\022.robotnet.Positio"
+  "n\022\r\n\005layer\030\003 \001(\005\022\022\n\nlamp_clock\030\004 \001(\005\022\020\n\010"
+  "carrying\030\005 \001(\010\"G\n\020PayloadLocations\0223\n\020pa"
+  "yload_location\030\001 \003(\0132\031.robotnet.PayloadL"
+  "ocationb\006proto3"
   ;
 static ::_pbi::once_flag descriptor_table_messages_2eproto_once;
 const ::_pbi::DescriptorTable descriptor_table_messages_2eproto = {
-    false, false, 967, descriptor_table_protodef_messages_2eproto,
+    false, false, 1095, descriptor_table_protodef_messages_2eproto,
     "messages.proto",
     &descriptor_table_messages_2eproto_once, nullptr, 0, 8,
     schemas, file_default_instances, TableStruct_messages_2eproto::offsets,
@@ -1120,13 +1135,16 @@ LeaseRequest::LeaseRequest(const LeaseRequest& from)
   new (&_impl_) Impl_{
       decltype(_impl_.positions_){from._impl_.positions_}
     , decltype(_impl_.lease_id_){}
+    , decltype(_impl_.payload_pos_idx_){}
     , decltype(_impl_.lease_time_){}
+    , decltype(_impl_.payload_id_){}
+    , decltype(_impl_.duration_){}
     , /*decltype(_impl_._cached_size_)*/{}};
 
   _internal_metadata_.MergeFrom<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(from._internal_metadata_);
   ::memcpy(&_impl_.lease_id_, &from._impl_.lease_id_,
-    static_cast<size_t>(reinterpret_cast<char*>(&_impl_.lease_time_) -
-    reinterpret_cast<char*>(&_impl_.lease_id_)) + sizeof(_impl_.lease_time_));
+    static_cast<size_t>(reinterpret_cast<char*>(&_impl_.duration_) -
+    reinterpret_cast<char*>(&_impl_.lease_id_)) + sizeof(_impl_.duration_));
   // @@protoc_insertion_point(copy_constructor:robotnet.LeaseRequest)
 }
 
@@ -1137,7 +1155,10 @@ inline void LeaseRequest::SharedCtor(
   new (&_impl_) Impl_{
       decltype(_impl_.positions_){arena}
     , decltype(_impl_.lease_id_){0}
+    , decltype(_impl_.payload_pos_idx_){0}
     , decltype(_impl_.lease_time_){0}
+    , decltype(_impl_.payload_id_){0}
+    , decltype(_impl_.duration_){0}
     , /*decltype(_impl_._cached_size_)*/{}
   };
 }
@@ -1168,8 +1189,8 @@ void LeaseRequest::Clear() {
 
   _impl_.positions_.Clear();
   ::memset(&_impl_.lease_id_, 0, static_cast<size_t>(
-      reinterpret_cast<char*>(&_impl_.lease_time_) -
-      reinterpret_cast<char*>(&_impl_.lease_id_)) + sizeof(_impl_.lease_time_));
+      reinterpret_cast<char*>(&_impl_.duration_) -
+      reinterpret_cast<char*>(&_impl_.lease_id_)) + sizeof(_impl_.duration_));
   _internal_metadata_.Clear<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>();
 }
 
@@ -1200,10 +1221,34 @@ const char* LeaseRequest::_InternalParse(const char* ptr, ::_pbi::ParseContext* 
         } else
           goto handle_unusual;
         continue;
-      // int32 lease_time = 3;
+      // double lease_time = 3;
       case 3:
-        if (PROTOBUF_PREDICT_TRUE(static_cast<uint8_t>(tag) == 24)) {
-          _impl_.lease_time_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint32(&ptr);
+        if (PROTOBUF_PREDICT_TRUE(static_cast<uint8_t>(tag) == 25)) {
+          _impl_.lease_time_ = ::PROTOBUF_NAMESPACE_ID::internal::UnalignedLoad<double>(ptr);
+          ptr += sizeof(double);
+        } else
+          goto handle_unusual;
+        continue;
+      // int32 payload_pos_idx = 4;
+      case 4:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<uint8_t>(tag) == 32)) {
+          _impl_.payload_pos_idx_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint32(&ptr);
+          CHK_(ptr);
+        } else
+          goto handle_unusual;
+        continue;
+      // int32 payload_id = 5;
+      case 5:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<uint8_t>(tag) == 40)) {
+          _impl_.payload_id_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint32(&ptr);
+          CHK_(ptr);
+        } else
+          goto handle_unusual;
+        continue;
+      // int32 duration = 6;
+      case 6:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<uint8_t>(tag) == 48)) {
+          _impl_.duration_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint32(&ptr);
           CHK_(ptr);
         } else
           goto handle_unusual;
@@ -1251,10 +1296,32 @@ uint8_t* LeaseRequest::_InternalSerialize(
         InternalWriteMessage(2, repfield, repfield.GetCachedSize(), target, stream);
   }
 
-  // int32 lease_time = 3;
-  if (this->_internal_lease_time() != 0) {
+  // double lease_time = 3;
+  static_assert(sizeof(uint64_t) == sizeof(double), "Code assumes uint64_t and double are the same size.");
+  double tmp_lease_time = this->_internal_lease_time();
+  uint64_t raw_lease_time;
+  memcpy(&raw_lease_time, &tmp_lease_time, sizeof(tmp_lease_time));
+  if (raw_lease_time != 0) {
     target = stream->EnsureSpace(target);
-    target = ::_pbi::WireFormatLite::WriteInt32ToArray(3, this->_internal_lease_time(), target);
+    target = ::_pbi::WireFormatLite::WriteDoubleToArray(3, this->_internal_lease_time(), target);
+  }
+
+  // int32 payload_pos_idx = 4;
+  if (this->_internal_payload_pos_idx() != 0) {
+    target = stream->EnsureSpace(target);
+    target = ::_pbi::WireFormatLite::WriteInt32ToArray(4, this->_internal_payload_pos_idx(), target);
+  }
+
+  // int32 payload_id = 5;
+  if (this->_internal_payload_id() != 0) {
+    target = stream->EnsureSpace(target);
+    target = ::_pbi::WireFormatLite::WriteInt32ToArray(5, this->_internal_payload_id(), target);
+  }
+
+  // int32 duration = 6;
+  if (this->_internal_duration() != 0) {
+    target = stream->EnsureSpace(target);
+    target = ::_pbi::WireFormatLite::WriteInt32ToArray(6, this->_internal_duration(), target);
   }
 
   if (PROTOBUF_PREDICT_FALSE(_internal_metadata_.have_unknown_fields())) {
@@ -1285,9 +1352,28 @@ size_t LeaseRequest::ByteSizeLong() const {
     total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(this->_internal_lease_id());
   }
 
-  // int32 lease_time = 3;
-  if (this->_internal_lease_time() != 0) {
-    total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(this->_internal_lease_time());
+  // int32 payload_pos_idx = 4;
+  if (this->_internal_payload_pos_idx() != 0) {
+    total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(this->_internal_payload_pos_idx());
+  }
+
+  // double lease_time = 3;
+  static_assert(sizeof(uint64_t) == sizeof(double), "Code assumes uint64_t and double are the same size.");
+  double tmp_lease_time = this->_internal_lease_time();
+  uint64_t raw_lease_time;
+  memcpy(&raw_lease_time, &tmp_lease_time, sizeof(tmp_lease_time));
+  if (raw_lease_time != 0) {
+    total_size += 1 + 8;
+  }
+
+  // int32 payload_id = 5;
+  if (this->_internal_payload_id() != 0) {
+    total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(this->_internal_payload_id());
+  }
+
+  // int32 duration = 6;
+  if (this->_internal_duration() != 0) {
+    total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(this->_internal_duration());
   }
 
   return MaybeComputeUnknownFieldsSize(total_size, &_impl_._cached_size_);
@@ -1312,8 +1398,21 @@ void LeaseRequest::MergeImpl(::PROTOBUF_NAMESPACE_ID::Message& to_msg, const ::P
   if (from._internal_lease_id() != 0) {
     _this->_internal_set_lease_id(from._internal_lease_id());
   }
-  if (from._internal_lease_time() != 0) {
+  if (from._internal_payload_pos_idx() != 0) {
+    _this->_internal_set_payload_pos_idx(from._internal_payload_pos_idx());
+  }
+  static_assert(sizeof(uint64_t) == sizeof(double), "Code assumes uint64_t and double are the same size.");
+  double tmp_lease_time = from._internal_lease_time();
+  uint64_t raw_lease_time;
+  memcpy(&raw_lease_time, &tmp_lease_time, sizeof(tmp_lease_time));
+  if (raw_lease_time != 0) {
     _this->_internal_set_lease_time(from._internal_lease_time());
+  }
+  if (from._internal_payload_id() != 0) {
+    _this->_internal_set_payload_id(from._internal_payload_id());
+  }
+  if (from._internal_duration() != 0) {
+    _this->_internal_set_duration(from._internal_duration());
   }
   _this->_internal_metadata_.MergeFrom<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(from._internal_metadata_);
 }
@@ -1334,8 +1433,8 @@ void LeaseRequest::InternalSwap(LeaseRequest* other) {
   _internal_metadata_.InternalSwap(&other->_internal_metadata_);
   _impl_.positions_.InternalSwap(&other->_impl_.positions_);
   ::PROTOBUF_NAMESPACE_ID::internal::memswap<
-      PROTOBUF_FIELD_OFFSET(LeaseRequest, _impl_.lease_time_)
-      + sizeof(LeaseRequest::_impl_.lease_time_)
+      PROTOBUF_FIELD_OFFSET(LeaseRequest, _impl_.duration_)
+      + sizeof(LeaseRequest::_impl_.duration_)
       - PROTOBUF_FIELD_OFFSET(LeaseRequest, _impl_.lease_id_)>(
           reinterpret_cast<char*>(&_impl_.lease_id_),
           reinterpret_cast<char*>(&other->_impl_.lease_id_));
@@ -1367,12 +1466,15 @@ LeaseInfo::LeaseInfo(const LeaseInfo& from)
     , decltype(_impl_.holder_robot_id_){}
     , decltype(_impl_.lease_id_){}
     , decltype(_impl_.lease_time_){}
+    , decltype(_impl_.payload_pos_idx_){}
+    , decltype(_impl_.payload_id_){}
+    , decltype(_impl_.duration_){}
     , /*decltype(_impl_._cached_size_)*/{}};
 
   _internal_metadata_.MergeFrom<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(from._internal_metadata_);
   ::memcpy(&_impl_.holder_robot_id_, &from._impl_.holder_robot_id_,
-    static_cast<size_t>(reinterpret_cast<char*>(&_impl_.lease_time_) -
-    reinterpret_cast<char*>(&_impl_.holder_robot_id_)) + sizeof(_impl_.lease_time_));
+    static_cast<size_t>(reinterpret_cast<char*>(&_impl_.duration_) -
+    reinterpret_cast<char*>(&_impl_.holder_robot_id_)) + sizeof(_impl_.duration_));
   // @@protoc_insertion_point(copy_constructor:robotnet.LeaseInfo)
 }
 
@@ -1385,6 +1487,9 @@ inline void LeaseInfo::SharedCtor(
     , decltype(_impl_.holder_robot_id_){0}
     , decltype(_impl_.lease_id_){0}
     , decltype(_impl_.lease_time_){0}
+    , decltype(_impl_.payload_pos_idx_){0}
+    , decltype(_impl_.payload_id_){0}
+    , decltype(_impl_.duration_){0}
     , /*decltype(_impl_._cached_size_)*/{}
   };
 }
@@ -1415,8 +1520,8 @@ void LeaseInfo::Clear() {
 
   _impl_.positions_.Clear();
   ::memset(&_impl_.holder_robot_id_, 0, static_cast<size_t>(
-      reinterpret_cast<char*>(&_impl_.lease_time_) -
-      reinterpret_cast<char*>(&_impl_.holder_robot_id_)) + sizeof(_impl_.lease_time_));
+      reinterpret_cast<char*>(&_impl_.duration_) -
+      reinterpret_cast<char*>(&_impl_.holder_robot_id_)) + sizeof(_impl_.duration_));
   _internal_metadata_.Clear<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>();
 }
 
@@ -1442,24 +1547,48 @@ const char* LeaseInfo::_InternalParse(const char* ptr, ::_pbi::ParseContext* ctx
         } else
           goto handle_unusual;
         continue;
-      // int32 lease_time = 3;
+      // double lease_time = 3;
       case 3:
-        if (PROTOBUF_PREDICT_TRUE(static_cast<uint8_t>(tag) == 24)) {
-          _impl_.lease_time_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint32(&ptr);
+        if (PROTOBUF_PREDICT_TRUE(static_cast<uint8_t>(tag) == 25)) {
+          _impl_.lease_time_ = ::PROTOBUF_NAMESPACE_ID::internal::UnalignedLoad<double>(ptr);
+          ptr += sizeof(double);
+        } else
+          goto handle_unusual;
+        continue;
+      // int32 payload_pos_idx = 4;
+      case 4:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<uint8_t>(tag) == 32)) {
+          _impl_.payload_pos_idx_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint32(&ptr);
           CHK_(ptr);
         } else
           goto handle_unusual;
         continue;
-      // repeated .robotnet.Position positions = 5;
+      // int32 payload_id = 5;
       case 5:
-        if (PROTOBUF_PREDICT_TRUE(static_cast<uint8_t>(tag) == 42)) {
+        if (PROTOBUF_PREDICT_TRUE(static_cast<uint8_t>(tag) == 40)) {
+          _impl_.payload_id_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint32(&ptr);
+          CHK_(ptr);
+        } else
+          goto handle_unusual;
+        continue;
+      // int32 duration = 6;
+      case 6:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<uint8_t>(tag) == 48)) {
+          _impl_.duration_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint32(&ptr);
+          CHK_(ptr);
+        } else
+          goto handle_unusual;
+        continue;
+      // repeated .robotnet.Position positions = 7;
+      case 7:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<uint8_t>(tag) == 58)) {
           ptr -= 1;
           do {
             ptr += 1;
             ptr = ctx->ParseMessage(_internal_add_positions(), ptr);
             CHK_(ptr);
             if (!ctx->DataAvailable(ptr)) break;
-          } while (::PROTOBUF_NAMESPACE_ID::internal::ExpectTag<42>(ptr));
+          } while (::PROTOBUF_NAMESPACE_ID::internal::ExpectTag<58>(ptr));
         } else
           goto handle_unusual;
         continue;
@@ -1504,18 +1633,40 @@ uint8_t* LeaseInfo::_InternalSerialize(
     target = ::_pbi::WireFormatLite::WriteInt32ToArray(2, this->_internal_lease_id(), target);
   }
 
-  // int32 lease_time = 3;
-  if (this->_internal_lease_time() != 0) {
+  // double lease_time = 3;
+  static_assert(sizeof(uint64_t) == sizeof(double), "Code assumes uint64_t and double are the same size.");
+  double tmp_lease_time = this->_internal_lease_time();
+  uint64_t raw_lease_time;
+  memcpy(&raw_lease_time, &tmp_lease_time, sizeof(tmp_lease_time));
+  if (raw_lease_time != 0) {
     target = stream->EnsureSpace(target);
-    target = ::_pbi::WireFormatLite::WriteInt32ToArray(3, this->_internal_lease_time(), target);
+    target = ::_pbi::WireFormatLite::WriteDoubleToArray(3, this->_internal_lease_time(), target);
   }
 
-  // repeated .robotnet.Position positions = 5;
+  // int32 payload_pos_idx = 4;
+  if (this->_internal_payload_pos_idx() != 0) {
+    target = stream->EnsureSpace(target);
+    target = ::_pbi::WireFormatLite::WriteInt32ToArray(4, this->_internal_payload_pos_idx(), target);
+  }
+
+  // int32 payload_id = 5;
+  if (this->_internal_payload_id() != 0) {
+    target = stream->EnsureSpace(target);
+    target = ::_pbi::WireFormatLite::WriteInt32ToArray(5, this->_internal_payload_id(), target);
+  }
+
+  // int32 duration = 6;
+  if (this->_internal_duration() != 0) {
+    target = stream->EnsureSpace(target);
+    target = ::_pbi::WireFormatLite::WriteInt32ToArray(6, this->_internal_duration(), target);
+  }
+
+  // repeated .robotnet.Position positions = 7;
   for (unsigned i = 0,
       n = static_cast<unsigned>(this->_internal_positions_size()); i < n; i++) {
     const auto& repfield = this->_internal_positions(i);
     target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::
-        InternalWriteMessage(5, repfield, repfield.GetCachedSize(), target, stream);
+        InternalWriteMessage(7, repfield, repfield.GetCachedSize(), target, stream);
   }
 
   if (PROTOBUF_PREDICT_FALSE(_internal_metadata_.have_unknown_fields())) {
@@ -1534,7 +1685,7 @@ size_t LeaseInfo::ByteSizeLong() const {
   // Prevent compiler warnings about cached_has_bits being unused
   (void) cached_has_bits;
 
-  // repeated .robotnet.Position positions = 5;
+  // repeated .robotnet.Position positions = 7;
   total_size += 1UL * this->_internal_positions_size();
   for (const auto& msg : this->_impl_.positions_) {
     total_size +=
@@ -1551,9 +1702,28 @@ size_t LeaseInfo::ByteSizeLong() const {
     total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(this->_internal_lease_id());
   }
 
-  // int32 lease_time = 3;
-  if (this->_internal_lease_time() != 0) {
-    total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(this->_internal_lease_time());
+  // double lease_time = 3;
+  static_assert(sizeof(uint64_t) == sizeof(double), "Code assumes uint64_t and double are the same size.");
+  double tmp_lease_time = this->_internal_lease_time();
+  uint64_t raw_lease_time;
+  memcpy(&raw_lease_time, &tmp_lease_time, sizeof(tmp_lease_time));
+  if (raw_lease_time != 0) {
+    total_size += 1 + 8;
+  }
+
+  // int32 payload_pos_idx = 4;
+  if (this->_internal_payload_pos_idx() != 0) {
+    total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(this->_internal_payload_pos_idx());
+  }
+
+  // int32 payload_id = 5;
+  if (this->_internal_payload_id() != 0) {
+    total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(this->_internal_payload_id());
+  }
+
+  // int32 duration = 6;
+  if (this->_internal_duration() != 0) {
+    total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(this->_internal_duration());
   }
 
   return MaybeComputeUnknownFieldsSize(total_size, &_impl_._cached_size_);
@@ -1581,8 +1751,21 @@ void LeaseInfo::MergeImpl(::PROTOBUF_NAMESPACE_ID::Message& to_msg, const ::PROT
   if (from._internal_lease_id() != 0) {
     _this->_internal_set_lease_id(from._internal_lease_id());
   }
-  if (from._internal_lease_time() != 0) {
+  static_assert(sizeof(uint64_t) == sizeof(double), "Code assumes uint64_t and double are the same size.");
+  double tmp_lease_time = from._internal_lease_time();
+  uint64_t raw_lease_time;
+  memcpy(&raw_lease_time, &tmp_lease_time, sizeof(tmp_lease_time));
+  if (raw_lease_time != 0) {
     _this->_internal_set_lease_time(from._internal_lease_time());
+  }
+  if (from._internal_payload_pos_idx() != 0) {
+    _this->_internal_set_payload_pos_idx(from._internal_payload_pos_idx());
+  }
+  if (from._internal_payload_id() != 0) {
+    _this->_internal_set_payload_id(from._internal_payload_id());
+  }
+  if (from._internal_duration() != 0) {
+    _this->_internal_set_duration(from._internal_duration());
   }
   _this->_internal_metadata_.MergeFrom<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(from._internal_metadata_);
 }
@@ -1603,8 +1786,8 @@ void LeaseInfo::InternalSwap(LeaseInfo* other) {
   _internal_metadata_.InternalSwap(&other->_internal_metadata_);
   _impl_.positions_.InternalSwap(&other->_impl_.positions_);
   ::PROTOBUF_NAMESPACE_ID::internal::memswap<
-      PROTOBUF_FIELD_OFFSET(LeaseInfo, _impl_.lease_time_)
-      + sizeof(LeaseInfo::_impl_.lease_time_)
+      PROTOBUF_FIELD_OFFSET(LeaseInfo, _impl_.duration_)
+      + sizeof(LeaseInfo::_impl_.duration_)
       - PROTOBUF_FIELD_OFFSET(LeaseInfo, _impl_.holder_robot_id_)>(
           reinterpret_cast<char*>(&_impl_.holder_robot_id_),
           reinterpret_cast<char*>(&other->_impl_.holder_robot_id_));
