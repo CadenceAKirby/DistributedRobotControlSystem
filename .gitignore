@@ -6,3 +6,5 @@ BehaviorTree.CPP/build/
 build/
 simulation.log
 .agents
+.codex
+a-robot.d
