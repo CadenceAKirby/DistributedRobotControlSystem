@@ -19,7 +19,7 @@
 #include "logger.h"
 
 static const int MAX_ROBOTS = 8; 
-static const auto SLEEP_TIME = std::chrono::milliseconds(100);
+static const auto SLEEP_TIME = std::chrono::milliseconds(25);
 static const double DEFAULT_MSG_DROP_RATE = 0.25;
 static const double DEFAULT_MSG_DUPLICATE_RATE = 0.25;
 static const double DEFAULT_MSG_REORDER_RATE = 0.8;
@@ -1014,48 +1014,45 @@ int main(int argc, char* argv[]) {
 
             for (const auto& topPayloadEntry : topPayloadByPosition) {
                 const PayloadState& payloadState = *topPayloadEntry.second;
+                const bool payloadComplete =
+                    payloadState.payload.goalLayer == payloadState.payload.currLayer &&
+                    payloadState.payload.goalPos == payloadState.payload.currPos;
+
                 sf::RectangleShape boxShape(
                     sf::Vector2f(gridWorld.getCellSize() * 0.5f,
                                  gridWorld.getCellSize() * 0.5f)
                 );
-                boxShape.setFillColor(sf::Color(139, 69, 19));
+                boxShape.setFillColor(payloadComplete
+                                          ? sf::Color(139, 69, 19, 90)
+                                          : sf::Color(139, 69, 19));
                 float x = payloadState.payload.currPos.col * gridWorld.getCellSize() +
                           gridWorld.getCellSize() * 0.25f;
                 float y = payloadState.payload.currPos.row * gridWorld.getCellSize() +
                           gridWorld.getCellSize() * 0.25f;
                 boxShape.setPosition(x, y);
-                
-                if (payloadState.payload.goalLayer != payloadState.payload.currLayer || 
-                     payloadState.payload.goalPos != payloadState.payload.currPos) {
-                        // std::cout << "currPos: (" + std::to_string(payloadState.payload.currPos.col)
-                        // + ", " + std::to_string(payloadState.payload.currPos.row) + ")" << std::endl; 
-                        // std::cout << "goalPos: (" + std::to_string(payloadState.payload.goalPos.col)
-                        // + ", " + std::to_string(payloadState.payload.goalPos.row) + ")" << std::endl; 
-                        // std::cout << "currLayer: (" + std::to_string(payloadState.payload.currLayer)
-                        // + ")" << std::endl;
-                        // std::cout << "goalLayer: (" + std::to_string(payloadState.payload.goalLayer)
-                        // + ")" << std::endl;
-                        renderWindow.draw(boxShape);
-                        if (payloadLabelFontLoaded) {
-                            sf::Text payloadLabel;
-                            payloadLabel.setFont(payloadLabelFont);
-                            payloadLabel.setString(std::to_string(payloadState.payload.id));
-                            payloadLabel.setCharacterSize(
-                                static_cast<unsigned int>(gridWorld.getCellSize() * 0.32f));
-                            payloadLabel.setFillColor(sf::Color::White);
-                            payloadLabel.setOutlineColor(sf::Color::Black);
-                            payloadLabel.setOutlineThickness(1.0f);
 
-                            const sf::FloatRect labelBounds = payloadLabel.getLocalBounds();
-                            payloadLabel.setOrigin(
-                                labelBounds.left + labelBounds.width / 2.0f,
-                                labelBounds.top + labelBounds.height / 2.0f);
-                            payloadLabel.setPosition(
-                                x + gridWorld.getCellSize() * 0.25f,
-                                y + gridWorld.getCellSize() * 0.25f);
-                            renderWindow.draw(payloadLabel);
-                        }
-                    }
+                renderWindow.draw(boxShape);
+                if (payloadLabelFontLoaded) {
+                    sf::Text payloadLabel;
+                    payloadLabel.setFont(payloadLabelFont);
+                    payloadLabel.setString(std::to_string(payloadState.payload.id));
+                    payloadLabel.setCharacterSize(
+                        static_cast<unsigned int>(gridWorld.getCellSize() * 0.32f));
+                    payloadLabel.setFillColor(payloadComplete
+                                                  ? sf::Color(210, 210, 210)
+                                                  : sf::Color::White);
+                    payloadLabel.setOutlineColor(sf::Color::Black);
+                    payloadLabel.setOutlineThickness(1.0f);
+
+                    const sf::FloatRect labelBounds = payloadLabel.getLocalBounds();
+                    payloadLabel.setOrigin(
+                        labelBounds.left + labelBounds.width / 2.0f,
+                        labelBounds.top + labelBounds.height / 2.0f);
+                    payloadLabel.setPosition(
+                        x + gridWorld.getCellSize() * 0.25f,
+                        y + gridWorld.getCellSize() * 0.25f);
+                    renderWindow.draw(payloadLabel);
+                }
             }
 
             renderWindow.display();

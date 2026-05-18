@@ -30,7 +30,6 @@ class Robot {
     std::optional<LeaseAttempt> leaseAttempt;
     // Map robot id to {leaseId, lease}
     std::unordered_map<int, KnownLease> knownLeases;
-    std::unordered_map<int, int> mostRecentLeaseIds; 
     std::optional<LeaseBackoff> leaseBackoff; 
     const sf::Color color; 
     double localClock; 
@@ -142,9 +141,6 @@ public:
         msgId2ResendMsg[msgId] = resendMsg; 
     }
     void resendMessages();
-    // Returns most recent lease id for robot or -1 for no lease
-    int getMostRecentLeaseId(int robotId);
-    void addMostRecentLeaseId(int robotId, int leaseId) {mostRecentLeaseIds[robotId] = leaseId;}
     void preparePayloadPosMessages();
     // Returns number of payload pickup locations that still need to be moved
     int getNumPayloadPickupLocationsLeft() const;

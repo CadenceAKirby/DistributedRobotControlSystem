@@ -46,11 +46,6 @@ struct hash<Position> {
 // Uses the lease data to determine how long lease should be for
 double calculateLeaseTime(const std::vector<Position>& positions);
 
-inline int calculateLeaseStagingTime(const std::vector<Position>& positions) {
-    // Crude first attempt, can develop more complex algorithm if needed
-    return static_cast<int>(std::round(calculateLeaseTime(positions) / 30));  
-}
-
 struct Lease {
     // message id of the lease that was sent
     const int id; 
