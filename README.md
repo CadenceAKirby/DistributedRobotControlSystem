@@ -80,7 +80,7 @@ PROTOCOL:
     8. If there is enough time the robot moves to the payload, loads it, carries it to the destination, and then returns to base. Upon returning to base it kills the lease and sends lease termination messages. 
 
   Control Flow:
-    Each robot is associated with a behavior tree for control flow. Each tree stores a Robot object that its nodes can access and call Robot methods on. For every simulation tick, the renderer ticks each behavior tree consecutively. Robots do not have access to each other's state, nor do they have access to the objective simulation state, although at each tick the robot's can collect information from squares adjacent to their current position. 
+    Each robot is associated with a behavior tree for control flow. Each tree stores a Robot object that its nodes can access and call Robot methods on. For every simulation tick, the renderer ticks each behavior tree consecutively. Robots do not have access to each other's state, nor do they have access to the objective simulation state, although at each tick the robots can collect information from squares adjacent to their current position. 
 
   Messages:
     Robots send messages to each other using Protocol Buffers through a simulated network managed by the simulation engine. In each tick, robots construct messages and load them in their outbox. After all robots' behavior trees have been ticked, the engine collects the messages from the robots' inboxes, applies network conditions (drops, duplications, reorders, and delays) and then pushes each message to the correct robot inbox. Robots handle messages idempotently by using unique message and lease ids. 
